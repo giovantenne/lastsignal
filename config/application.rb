@@ -44,6 +44,10 @@ module LastsignalApp
 
     config.solid_queue.connects_to = { database: { writing: :queue } }
 
+    # Mail jobs carry raw tokens in their arguments. Delete each job row as
+    # soon as it has run instead of keeping it until the cleanup task.
+    config.solid_queue.preserve_finished_jobs = false
+
     # Default queue name
     config.active_job.queue_name_prefix = "lastsignal"
   end
