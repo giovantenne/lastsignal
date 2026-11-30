@@ -1,31 +1,31 @@
 <% content_for(:title) { "Dashboard - LastSignal" } %>
+<% dashboard_link = "rounded-sm text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" %>
 
 <div class="max-w-4xl mx-auto">
   <h1 class="text-2xl font-bold text-gray-900 mb-8">Dashboard</h1>
 
   <% if @show_recovery_code %>
-    <!-- Recovery Code Modal/Banner -->
-    <div class="bg-red-50 border-2 border-red-300 rounded-lg p-6 mb-8">
-      <div class="flex items-start">
+    <section class="mb-6 rounded-xl border border-red-300 bg-red-50 p-5 sm:p-6" aria-labelledby="recovery-heading">
+      <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
-          <svg class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg class="h-6 w-6 text-red-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
           </svg>
         </div>
-        <div class="ml-4 flex-1">
-          <h3 class="text-lg font-bold text-red-800">Save Your Emergency Recovery Code</h3>
+        <div class="min-w-0 flex-1">
+          <h2 id="recovery-heading" class="text-lg font-semibold text-red-900">Save Your Emergency Recovery Code</h2>
           <p class="mt-2 text-sm text-red-700">
             This code allows you to <strong>stop message delivery without email access</strong>.
             Save it in a password manager or print it and store it securely.
           </p>
 
-          <div class="mt-4 bg-white rounded-md p-4 border-2 border-red-300 inline-block">
-            <code class="text-2xl font-mono font-bold tracking-widest text-gray-900">
+          <div class="mt-4 inline-block max-w-full rounded-md border border-red-300 bg-white p-3">
+            <code class="break-all font-mono text-base font-bold tracking-wider text-gray-900 sm:text-xl">
               <%= @show_recovery_code %>
             </code>
           </div>
 
-          <p class="mt-4 text-xs text-red-600">
+          <p class="mt-4 text-xs text-red-800">
             <strong>You will not see this code again.</strong> If you lose it, you can generate a new one from Account Settings.
           </p>
 
@@ -40,19 +40,19 @@
           </div>
         </div>
       </div>
-    </div>
+    </section>
   <% end %>
 
   <% if !@has_active_messages && !@user.paused? && !@user.delivered? %>
-    <div class="bg-blue-50 border-2 border-blue-200 rounded-lg p-6 mb-8">
-      <div class="flex items-start">
+    <section class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5 sm:p-6" aria-labelledby="hold-heading">
+      <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
-          <svg class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg class="h-6 w-6 text-blue-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"/>
           </svg>
         </div>
-        <div class="ml-4 flex-1">
-          <h3 class="text-lg font-bold text-blue-800">Check-ins On Hold</h3>
+        <div class="min-w-0 flex-1">
+          <h2 id="hold-heading" class="text-lg font-semibold text-blue-900">Check-ins On Hold</h2>
           <p class="mt-2 text-sm text-blue-700">
             You don't have any messages linked to accepted recipients. Check-ins and reminders stay
             on hold until you create a message for at least one accepted recipient.
@@ -63,20 +63,19 @@
           </div>
         </div>
       </div>
-    </div>
+    </section>
   <% end %>
 
   <% if @user.paused? %>
-    <!-- Paused State Banner -->
-    <div class="bg-yellow-50 border-2 border-yellow-300 rounded-lg p-6 mb-8">
-      <div class="flex items-start">
+    <section class="mb-6 rounded-xl border border-yellow-300 bg-yellow-50 p-5 sm:p-6" aria-labelledby="paused-heading">
+      <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
-          <svg class="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg class="h-6 w-6 text-yellow-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
           </svg>
         </div>
-        <div class="ml-4 flex-1">
-          <h3 class="text-lg font-bold text-yellow-800">Check-ins Paused</h3>
+        <div class="min-w-0 flex-1">
+          <h2 id="paused-heading" class="text-lg font-semibold text-yellow-900">Check-ins Paused</h2>
           <p class="mt-2 text-sm text-yellow-700">
             Your check-ins are currently paused. No reminders will be sent and no messages will be delivered
             until you resume. This is useful if you're traveling or temporarily unable to respond to check-ins.
@@ -95,20 +94,19 @@
           </div>
         </div>
       </div>
-    </div>
+    </section>
   <% end %>
 
   <% if @user.delivered? %>
-    <!-- Delivered State Card -->
-    <div class="bg-gray-50 border-2 border-gray-300 rounded-lg p-6 mb-8">
-      <div class="flex items-start">
+    <section class="mb-6 rounded-xl border border-gray-300 bg-gray-50 p-5 sm:p-6" aria-labelledby="delivered-heading">
+      <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
-          <svg class="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg class="h-6 w-6 text-gray-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
           </svg>
         </div>
-        <div class="ml-4 flex-1">
-          <h3 class="text-lg font-bold text-gray-800">Messages Delivered: Account Is Read-Only</h3>
+        <div class="min-w-0 flex-1">
+          <h2 id="delivered-heading" class="text-lg font-semibold text-gray-900">Messages Delivered: Account Is Read-Only</h2>
           <p class="mt-2 text-sm text-gray-700">
             Your messages were delivered to your recipients<%= " on #{@user.delivered_at.strftime('%b %d, %Y')}" if @user.delivered_at %>.
             Messages, recipients and settings are locked on purpose, so nobody who gains access to your inbox
@@ -118,7 +116,7 @@
 
           <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
             <div class="bg-white rounded-md border border-gray-200 p-4">
-              <h4 class="text-sm font-semibold text-gray-900">Reset account</h4>
+              <h3 class="text-sm font-semibold text-gray-900">Reset account</h3>
               <p class="mt-1 text-xs text-gray-600">
                 Revokes every delivery link sent to your recipients and starts a fresh check-in cycle.
                 Your messages, recipients and settings are kept.
@@ -136,7 +134,7 @@
             </div>
 
             <div class="bg-white rounded-md border border-red-200 p-4">
-              <h4 class="text-sm font-semibold text-red-900">Delete account</h4>
+              <h3 class="text-sm font-semibold text-red-900">Delete account</h3>
               <p class="mt-1 text-xs text-red-700">
                 Permanently removes your account, messages and recipients. Delivery links stop working.
                 This cannot be undone.
@@ -159,83 +157,99 @@
           </p>
         </div>
       </div>
-    </div>
+    </section>
   <% end %>
 
-  <!-- Status Card -->
-  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
-    <div class="flex items-center justify-between">
-      <div>
-        <h2 class="text-lg font-medium text-gray-900">Your Status</h2>
-        <p class="mt-1 text-sm text-gray-500">
-          <% if @user.paused? %>
-            Check-ins are <span class="font-medium text-yellow-600">paused</span>
-          <% elsif !@has_active_messages %>
-            Check-ins are <span class="font-medium text-blue-600">on hold</span>
-          <% elsif @user.delivered? %>
-            Messages have been <span class="font-medium text-gray-600">delivered</span>
-          <% elsif @user.next_checkin_at.present? %>
-            <% if @user.next_checkin_at > Time.current %>
-              Next check-in due: <span class="font-medium">in <%= distance_of_time_in_words_to_now(@user.next_checkin_at) %></span>
-              <span class="text-gray-400">(<%= @user.next_checkin_at.strftime("%b %d, %Y at %I:%M %p") %>)</span>
-            <% else %>
-              Next check-in: <span class="font-medium text-amber-600">overdue by <%= time_ago_in_words(@user.next_checkin_at) %></span>
-              <span class="text-gray-400">(<%= @user.next_checkin_at.strftime("%b %d, %Y at %I:%M %p") %>)</span>
-            <% end %>
-          <% else %>
-            Next check-in due: <span class="font-medium">Not configured</span>
-          <% end %>
-        </p>
-      </div>
-      <div class="flex items-center gap-4">
-        <% status_colors = { 'active' => 'green', 'grace' => 'yellow', 'cooldown' => 'red', 'delivered' => 'gray', 'paused' => 'yellow' } %>
-        <% color = status_colors[@user.state] || 'gray' %>
-        <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-<%= color %>-100 text-<%= color %>-800">
-          <%= @user.state.capitalize %>
-        </span>
+  <section class="mb-6 rounded-xl border border-gray-200 bg-white shadow-sm" aria-labelledby="status-heading">
+    <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+      <div class="min-w-0">
+        <% status_styles = {
+          "active" => "bg-green-100 text-green-800",
+          "grace" => "bg-yellow-100 text-yellow-800",
+          "cooldown" => "bg-red-100 text-red-800",
+          "delivered" => "bg-gray-100 text-gray-800",
+          "paused" => "bg-yellow-100 text-yellow-800"
+        } %>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 id="status-heading" class="text-sm font-medium text-gray-600">Check-in status</h2>
+          <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= status_styles.fetch(@user.state, "bg-gray-100 text-gray-800") %>">
+            <%= @user.state.capitalize %>
+          </span>
+        </div>
 
-        <% if @user.active? || @user.grace? || @user.cooldown? %>
-          <%= form_with url: pause_dashboard_path, method: :post, class: "inline" do |f| %>
-            <button type="submit" class="inline-flex items-center px-3 py-1 border border-yellow-300 text-sm font-medium rounded-md text-yellow-700 bg-yellow-50 hover:bg-yellow-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500"
-                    onclick="return confirm('Pause check-ins? No reminders will be sent and no messages will be delivered until you resume.')">
-              <svg class="mr-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
-              </svg>
-              Pause
-            </button>
+        <% if @user.paused? %>
+          <p class="mt-3 text-2xl font-semibold tracking-tight text-gray-900">Check-ins are paused</p>
+        <% elsif !@has_active_messages %>
+          <p class="mt-3 text-2xl font-semibold tracking-tight text-gray-900">Check-ins are on hold</p>
+        <% elsif @user.delivered? %>
+          <p class="mt-3 text-2xl font-semibold tracking-tight text-gray-900">Messages have been delivered</p>
+        <% elsif @user.next_checkin_at.present? %>
+          <% if @user.next_checkin_at > Time.current %>
+            <p class="mt-3 text-2xl font-semibold tracking-tight text-gray-900">
+              Next check-in in <%= distance_of_time_in_words_to_now(@user.next_checkin_at) %>
+            </p>
+          <% else %>
+            <p class="mt-3 text-2xl font-semibold tracking-tight text-amber-800">
+              Check-in overdue by <%= time_ago_in_words(@user.next_checkin_at) %>
+            </p>
           <% end %>
+          <p class="mt-1 text-sm text-gray-600">
+            <%= time_tag @user.next_checkin_at, format: "%b %d, %Y at %I:%M %p" %>
+          </p>
+        <% else %>
+          <p class="mt-3 text-2xl font-semibold tracking-tight text-gray-900">No check-in scheduled</p>
         <% end %>
       </div>
-    </div>
-  </div>
 
-  <!-- Quick Stats -->
-  <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-      <div class="text-sm font-medium text-gray-500">Recipients</div>
-      <div class="mt-2 text-3xl font-bold text-gray-900"><%= @recipients_count %></div>
-      <%= link_to "Manage", recipients_path, class: "mt-2 inline-block text-sm text-blue-600 hover:text-blue-800" %>
-    </div>
-
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-      <div class="text-sm font-medium text-gray-500">Messages</div>
-      <div class="mt-2 text-3xl font-bold text-gray-900"><%= @messages_count %></div>
-      <%= link_to "Manage", messages_path, class: "mt-2 inline-block text-sm text-blue-600 hover:text-blue-800" %>
+      <% if @user.active? || @user.grace? || @user.cooldown? %>
+        <%= form_with url: pause_dashboard_path, method: :post, class: "inline" do |f| %>
+          <button type="submit" class="inline-flex items-center px-3 py-1 border border-yellow-300 text-sm font-medium rounded-md text-yellow-700 bg-yellow-50 hover:bg-yellow-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500"
+                  onclick="return confirm('Pause check-ins? No reminders will be sent and no messages will be delivered until you resume.')">
+            <svg class="mr-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Pause
+          </button>
+        <% end %>
+      <% end %>
     </div>
 
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-      <div class="text-sm font-medium text-gray-500">Check-in Interval</div>
-      <div class="mt-2 text-3xl font-bold text-gray-900"><%= (@user.effective_checkin_interval_hours / 24.0).round %> days</div>
-      <%= link_to "Settings", account_path, class: "mt-2 inline-block text-sm text-blue-600 hover:text-blue-800" %>
-    </div>
-  </div>
+    <dl class="rounded-b-xl border-t border-gray-200 bg-gray-50 px-5 py-4 sm:px-6">
+      <div>
+        <dt class="text-xs font-medium text-gray-600">Last check-in</dt>
+        <dd class="mt-1 text-sm font-semibold text-gray-900">
+          <%= @user.last_checkin_confirmed_at ? time_tag(@user.last_checkin_confirmed_at, format: "%b %d, %Y") : "Never" %>
+        </dd>
+      </div>
+    </dl>
+  </section>
 
-  <!-- Security Notice -->
-  <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
-    <h3 class="text-sm font-medium text-blue-800">End-to-End Encrypted</h3>
-    <p class="mt-1 text-sm text-blue-700">
-      Your messages are encrypted in your browser before being stored. 
-      We cannot read your messages - only your recipients can decrypt them using their passphrase.
+  <section class="mb-6" aria-labelledby="summary-heading">
+    <h2 id="summary-heading" class="text-base font-semibold text-gray-900">Summary</h2>
+    <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div class="flex min-w-0 flex-col items-start rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+        <h3 class="text-sm font-medium text-gray-600">Messages</h3>
+        <p class="mt-2 text-3xl font-semibold tracking-tight text-gray-900"><%= @messages_count %></p>
+        <div class="mt-auto pt-3"><%= link_to "Manage messages", messages_path, class: dashboard_link %></div>
+      </div>
+      <div class="flex min-w-0 flex-col items-start rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
+        <h3 class="text-sm font-medium text-gray-600">Accepted recipients</h3>
+        <p class="mt-2 text-3xl font-semibold tracking-tight text-gray-900"><%= @recipients_count %></p>
+        <div class="mt-auto pt-3"><%= link_to "Manage recipients", recipients_path, class: dashboard_link %></div>
+      </div>
+      <div class="col-span-2 flex min-w-0 flex-col items-start rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:col-span-1 sm:p-5">
+        <h3 class="text-sm font-medium text-gray-600">Check-in interval</h3>
+        <p class="mt-2 text-3xl font-semibold tracking-tight text-gray-900"><%= (@user.effective_checkin_interval_hours / 24.0).round %> days</p>
+        <div class="mt-auto pt-3"><%= link_to "Account settings", account_path, class: dashboard_link %></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="rounded-xl border border-gray-200 bg-gray-100/60 p-5 sm:p-6" aria-labelledby="encryption-heading">
+    <h2 id="encryption-heading" class="text-sm font-semibold text-gray-900">End-to-end encrypted</h2>
+    <p class="mt-1 max-w-2xl text-sm leading-6 text-gray-600">
+      Your messages are encrypted in your browser before being stored.
+      We cannot read your messages. Only your recipients can decrypt them using their passphrase.
     </p>
-  </div>
+  </section>
 </div>
