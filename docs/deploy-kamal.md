@@ -59,9 +59,10 @@ bin/kamal logs
 
 Health check: `https://YOUR_DOMAIN/up`
 
-## Email deliverability and backups
+## Logs, email deliverability and backups
 
 These apply to Kamal deployments exactly as they do to docker-compose ones. Kamal mounts the same `lastsignal_storage` Docker volume (see `config/deploy.yml`), so the backup commands work unchanged:
 
+- [Logs and access links](deploy-docker-compose.md#logs-and-access-links)
 - [Email Deliverability Checklist](deploy-docker-compose.md#email-deliverability-checklist)
 - [Storage Backups](deploy-docker-compose.md#storage-backups)

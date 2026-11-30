@@ -25,6 +25,11 @@ ENV RAILS_ENV="production" \
     BUNDLE_PATH="/usr/local/bundle" \
     BUNDLE_WITHOUT="development"
 
+# Thruster logs the path of every request, and the links LastSignal sends by
+# email carry their token in the path. Rails already logs requests with the
+# token redacted, so the proxy's own request log stays off.
+ENV LOG_REQUESTS="false"
+
 # Throw-away build stage to reduce size of final image
 FROM base AS build
 
