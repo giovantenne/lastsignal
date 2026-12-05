@@ -48,7 +48,7 @@ RSpec.describe "Messages", type: :request do
   describe "POST /messages" do
     let(:ciphertext) { Base64.urlsafe_encode64(SecureRandom.random_bytes(64), padding: false) }
     let(:nonce) { Base64.urlsafe_encode64(SecureRandom.random_bytes(24), padding: false) }
-    let(:encrypted_key) { Base64.urlsafe_encode64(SecureRandom.random_bytes(48), padding: false) }
+    let(:encrypted_key) { Base64.urlsafe_encode64(SecureRandom.random_bytes(1192), padding: false) }
 
     let(:valid_params) do
       {
@@ -58,7 +58,9 @@ RSpec.describe "Messages", type: :request do
         recipient_envelopes: [
           {
             recipient_id: recipient.id,
-            encrypted_msg_key_b64u: encrypted_key
+            encrypted_msg_key_b64u: encrypted_key,
+            envelope_algo: "xwing_xchacha20poly1305",
+            envelope_version: 2
           }
         ].to_json
       }
@@ -113,6 +115,90 @@ RSpec.describe "Messages", type: :request do
 
         expect(response).to have_http_status(:unprocessable_content)
       end
+    end
+
+    describe "envelopes by recipient key version" do
+      let!(:v1_recipient) { create(:recipient, :accepted, user: user, key_version: 1) }
+
+      def b64u(bytes)
+        Base64.urlsafe_encode64(SecureRandom.random_bytes(bytes), padding: false)
+      end
+
+      def post_envelopes(*envelopes)
+        post messages_path,
+             params: { label: "Mixed", ciphertext_b64u: ciphertext, nonce_b64u: nonce, recipient_envelopes: envelopes },
+             as: :json
+      end
+
+      let(:v2_envelope) do
+        { recipient_id: recipient.id, encrypted_msg_key_b64u: b64u(1192),
+          envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2 }
+      end
+      let(:v1_envelope) do
+        { recipient_id: v1_recipient.id, encrypted_msg_key_b64u: b64u(80),
+          envelope_algo: "crypto_box_seal", envelope_version: 1 }
+      end
+
+      it "accepts one message for a version 1 and a version 2 recipient" do
+        expect { post_envelopes(v1_envelope, v2_envelope) }.to change(MessageRecipient, :count).by(2)
+
+        expect(response).to have_http_status(:ok)
+        expect(MessageRecipient.order(:recipient_id).pluck(:envelope_algo, :envelope_version))
+          .to eq([ [ "xwing_xchacha20poly1305", 2 ], [ "crypto_box_seal", 1 ] ])
+      end
+
+      it "refuses an envelope version that does not match the recipient's key" do
+        [
+          v2_envelope.merge(envelope_algo: "crypto_box_seal", envelope_version: 1, encrypted_msg_key_b64u: b64u(80)),
+          v1_envelope.merge(envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2, encrypted_msg_key_b64u: b64u(1192)),
+          # What a message form opened before this change sends: no algorithm or version.
+          v2_envelope.except(:envelope_algo, :envelope_version)
+        ].each do |envelope|
+          expect { post_envelopes(envelope) }.not_to change(Message, :count)
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(JSON.parse(response.body)["error"]).to match(/must match the recipient's key version/)
+        end
+      end
+
+      it "refuses an envelope of the wrong length" do
+        [
+          v2_envelope.merge(encrypted_msg_key_b64u: b64u(1191)),
+          v1_envelope.merge(encrypted_msg_key_b64u: b64u(48))
+        ].each do |envelope|
+          expect { post_envelopes(envelope) }.not_to change(Message, :count)
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(JSON.parse(response.body)["error"]).to match(/must be (1192|80) bytes, base64url encoded without padding/)
+        end
+      end
+    end
+  end
+
+  describe "PATCH /messages/:id" do
+    let!(:v1_recipient) { create(:recipient, :accepted, user: user, key_version: 1) }
+    let!(:message) { create(:message, user: user, label: "Stored") }
+
+    before { create(:message_recipient, message: message, recipient: v1_recipient) }
+
+    it "re-saves a message to a recipient who still has a version 1 key" do
+      patch message_path(message),
+            params: {
+              label: "Edited",
+              ciphertext_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(64), padding: false),
+              nonce_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(24), padding: false),
+              recipient_envelopes: [ {
+                recipient_id: v1_recipient.id,
+                encrypted_msg_key_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(80), padding: false),
+                envelope_algo: "crypto_box_seal",
+                envelope_version: 1
+              } ]
+            },
+            as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(message.reload.label).to eq("Edited")
+      expect(message.message_recipients.pluck(:envelope_algo, :envelope_version)).to eq([ [ "crypto_box_seal", 1 ] ])
     end
   end
 

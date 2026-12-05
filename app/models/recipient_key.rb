@@ -1,10 +1,18 @@
 # frozen_string_literal: true
 
 class RecipientKey < ApplicationRecord
-  # X25519 public key and Argon2id salt sizes (libsodium).
-  PUBLIC_KEY_BYTES = 32
+  include Base64urlBytesValidation
+
+  # Public key size by key version. The browser derives the key from the
+  # recipient's passphrase (app/javascript/lastsignal/crypto.js):
+  #   1  X25519, crypto_box_seed_keypair
+  #   2  X-Wing (X25519 + ML-KEM-768), crypto_kem_xwing_seed_keypair
+  PUBLIC_KEY_BYTES = { 1 => 32, 2 => 1216 }.freeze
+  # The only version a browser may register now. Keys registered with an
+  # older version keep it until the recipient moves to a new key.
+  CURRENT_KEY_VERSION = 2
+  # Argon2id salt size (libsodium).
   KDF_SALT_BYTES = 16
-  BASE64URL_UNPADDED = /\A[A-Za-z0-9_-]+\z/
 
   belongs_to :recipient
 
@@ -21,7 +29,11 @@ class RecipientKey < ApplicationRecord
   # when the key is registered, so rows stored before a change of the server
   # KDF settings stay valid.
   validate :kdf_params_match_server_config, on: :create
-  validate :validate_key_material_encoding, on: :create
+  # Same for the key itself, checked whenever the browser sets it: rows
+  # stored with an older key version stay valid as long as nobody changes
+  # their key material.
+  validate :key_version_is_current, if: :key_material_changing?
+  validate :validate_key_material_encoding, if: :key_material_changing?
 
   private
 
@@ -58,22 +70,22 @@ class RecipientKey < ApplicationRecord
     errors.add(:kdf_params, "do not match the server configuration") unless matches
   end
 
+  def key_material_changing?
+    new_record? ||
+      will_save_change_to_public_key_b64u? ||
+      will_save_change_to_kdf_salt_b64u? ||
+      will_save_change_to_key_version?
+  end
+
+  def key_version_is_current
+    return if key_version.blank? || key_version == CURRENT_KEY_VERSION
+
+    errors.add(:key_version, "must be #{CURRENT_KEY_VERSION} for a new key")
+  end
+
   def validate_key_material_encoding
-    validate_base64url_bytes(:public_key_b64u, PUBLIC_KEY_BYTES)
+    public_key_bytes = PUBLIC_KEY_BYTES[key_version]
+    validate_base64url_bytes(:public_key_b64u, public_key_bytes) if public_key_bytes
     validate_base64url_bytes(:kdf_salt_b64u, KDF_SALT_BYTES)
-  end
-
-  def validate_base64url_bytes(attribute, expected_bytes)
-    value = self[attribute]
-    return if value.blank?
-
-    valid = value.match?(BASE64URL_UNPADDED) && decoded_bytesize(value) == expected_bytes
-    errors.add(attribute, "must be #{expected_bytes} bytes, base64url encoded without padding") unless valid
-  end
-
-  def decoded_bytesize(value)
-    Base64.urlsafe_decode64(value).bytesize
-  rescue ArgumentError
-    nil
   end
 end

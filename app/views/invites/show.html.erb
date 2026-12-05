@@ -121,8 +121,7 @@
 </script>
 
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
-  // Use sumo version for crypto_pwhash (Argon2) support
-  import sodium from 'libsodium-wrappers-sumo';
+  import { CURRENT_KEY_VERSION, deriveSeed, deriveRecipientKeypair, toBase64Url } from 'lastsignal/crypto';
 
   async function handleSubmit() {
     const passphrase = document.getElementById('passphrase').value;
@@ -157,31 +156,20 @@
     statusEl.classList.remove('hidden');
 
     try {
-      // Initialize sodium
-      await sodium.ready;
-
       // Get invite data
       const inviteData = JSON.parse(document.getElementById('invite-data').textContent);
-      const kdfSalt = sodium.from_base64(inviteData.kdf_salt_b64u, sodium.base64_variants.URLSAFE_NO_PADDING);
       const kdfParams = inviteData.kdf_params;
 
       statusText.textContent = 'Deriving encryption key (this may take a moment)...';
 
       // Derive seed using Argon2id
-      const seed = sodium.crypto_pwhash(
-        32, // key length
-        passphrase,
-        kdfSalt,
-        kdfParams.opslimit,
-        kdfParams.memlimit,
-        sodium.crypto_pwhash_ALG_ARGON2ID13
-      );
+      const seed = await deriveSeed(passphrase, inviteData.kdf_salt_b64u, kdfParams);
 
       statusText.textContent = 'Generating keypair...';
 
       // Generate keypair from seed
-      const keypair = sodium.crypto_box_seed_keypair(seed);
-      const publicKeyB64u = sodium.to_base64(keypair.publicKey, sodium.base64_variants.URLSAFE_NO_PADDING);
+      const keypair = await deriveRecipientKeypair(seed, CURRENT_KEY_VERSION);
+      const publicKeyB64u = await toBase64Url(keypair.publicKey);
 
       statusText.textContent = 'Registering your key...';
 
@@ -195,6 +183,7 @@
         },
         body: JSON.stringify({
           public_key_b64u: publicKeyB64u,
+          key_version: keypair.keyVersion,
           kdf_salt_b64u: inviteData.kdf_salt_b64u,
           kdf_params: kdfParams,
           passphrase_hint: passphraseHint

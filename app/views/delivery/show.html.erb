@@ -141,8 +141,7 @@
 </script>
 
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
-  // Use sumo version for crypto_pwhash (Argon2) support
-  import sodium from 'libsodium-wrappers-sumo';
+  import { ready, deriveSeed, openEnvelope, decryptMessage } from 'lastsignal/crypto';
 
   let payloadCache = null;
 
@@ -191,8 +190,9 @@
     await new Promise(resolve => setTimeout(resolve, 0));
 
     try {
-      // Initialize sodium
-      await sodium.ready;
+      // Load libsodium before the per-message loop, so that a library that
+      // fails to load is not reported as a wrong passphrase
+      await ready();
 
       // Get delivery data
       const deliveryData = JSON.parse(document.getElementById('delivery-data').textContent);
@@ -218,47 +218,22 @@
 
       for (const msg of data.messages) {
         try {
-          // Decode salt
-          const kdfSalt = sodium.from_base64(msg.kdf_salt_b64u, sodium.base64_variants.URLSAFE_NO_PADDING);
-
           // Derive seed using Argon2id
-          const seed = sodium.crypto_pwhash(
-            32,
-            passphrase,
-            kdfSalt,
-            msg.kdf_params.opslimit,
-            msg.kdf_params.memlimit,
-            sodium.crypto_pwhash_ALG_ARGON2ID13
-          );
-
-          // Generate keypair from seed
-          const keypair = sodium.crypto_box_seed_keypair(seed);
+          const seed = await deriveSeed(passphrase, msg.kdf_salt_b64u, msg.kdf_params);
 
           setStatus(`Decrypting message ${decryptedMessages.length + 1}...`, 'info');
 
-          // Decode encrypted message key
-          const encryptedMsgKey = sodium.from_base64(msg.encrypted_msg_key_b64u, sodium.base64_variants.URLSAFE_NO_PADDING);
-
-          // Unseal the message key
-          const msgKey = sodium.crypto_box_seal_open(encryptedMsgKey, keypair.publicKey, keypair.privateKey);
-
-          // Decode ciphertext and nonce
-          const ciphertext = sodium.from_base64(msg.ciphertext_b64u, sodium.base64_variants.URLSAFE_NO_PADDING);
-          const nonce = sodium.from_base64(msg.nonce_b64u, sodium.base64_variants.URLSAFE_NO_PADDING);
+          // Open the message key with the keypair for the envelope's version
+          // (sealed box for version 1, X-Wing for version 2)
+          const msgKey = await openEnvelope(msg, seed);
 
           // Decrypt the message
-          const plaintext = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(
-            null, // nsec (unused)
-            ciphertext,
-            null, // additional data
-            nonce,
-            msgKey
-          );
+          const plaintext = await decryptMessage(msg, msgKey);
 
           decryptedMessages.push({
             label: msg.label,
             created_at: msg.created_at,
-            plaintext: sodium.to_string(plaintext)
+            plaintext: plaintext
           });
         } catch (e) {
           console.error('Failed to decrypt message:', e);

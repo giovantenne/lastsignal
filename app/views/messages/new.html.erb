@@ -60,6 +60,7 @@
                          name="recipients[]" 
                          value="<%= recipient.id %>"
                          data-public-key="<%= recipient.recipient_key.public_key_b64u %>"
+                         data-key-version="<%= recipient.recipient_key.key_version %>"
                          class="recipient-checkbox h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
                   <div class="flex-1">
                     <p class="text-sm font-medium text-gray-900"><%= recipient.display_name %></p>

@@ -8,7 +8,8 @@
 #
 # The helpers know nothing about the envelope format: whatever the pages
 # produce for a recipient is what gets stored and delivered, and fixtures of
-# stored data carry their own algorithm and version fields.
+# stored data carry their own algorithm and version fields. The pages share
+# their cryptography through app/javascript/lastsignal/crypto.js.
 module CryptoFlowHelpers
   # Argon2id with the server's parameters (AppConfig.kdf_params) over a fixed
   # passphrase and salt, then crypto_box_seed_keypair. Produced through the
@@ -19,6 +20,20 @@ module CryptoFlowHelpers
     passphrase: "correct horse battery staple 1",
     kdf_salt_b64u: "AAECAwQFBgcICQoLDA0ODw", # bytes 0x00..0x0f
     public_key_b64u: "9_4umAlUyeFWrXruzWcYBZWkbqQ1Er4NwwNS-thPRXk"
+  }.freeze
+
+  # The version 2 key for the same passphrase and salt: the same Argon2id
+  # seed, then crypto_kdf_derive_from_key(32, 2, "LSRCPKEY", seed) and
+  # crypto_kem_xwing_seed_keypair. SHA-256 of the 1216-byte X-Wing public
+  # key. Produced through the invite page with libsodium.js 0.8.4 and
+  # cross-checked with native libsodium 1.0.22 and with an X-Wing built from
+  # OpenSSL Argon2id, BLAKE2b and pyca/cryptography ML-KEM-768 and X25519.
+  # Never change it: every version 2 key is derived this way.
+  KDF_VECTOR_V2 = {
+    passphrase: KDF_VECTOR[:passphrase],
+    kdf_salt_b64u: KDF_VECTOR[:kdf_salt_b64u],
+    public_key_bytes: 1216,
+    public_key_sha256: "9de3f2d52822b14a14eca5e7d61016d3a463ed8f9f7e128a84a5a01425d9e152"
   }.freeze
 
   STORED_DATA_DIR = "crypto"
@@ -57,6 +72,19 @@ module CryptoFlowHelpers
     Message.where("id > ?", previous_id).sole
   end
 
+  # Replaces the content of a stored message through the edit form, keeping
+  # the recipients it already has. Every save encrypts under a new key and
+  # replaces all of the message's envelopes.
+  def edit_message(message, plaintext:)
+    visit edit_message_path(message)
+    fill_in "plaintext", with: plaintext
+    click_on "Encrypt & Save"
+    expect(page).to have_current_path(message_path(message))
+    expect_no_csp_violations
+
+    message.reload
+  end
+
   # Takes the author through the last step of the check-in state machine
   # (cooldown, then delivered, as ProcessCheckinsJob does) and runs the real
   # delivery job. Returns the raw delivery token from each recipient's
@@ -73,6 +101,31 @@ module CryptoFlowHelpers
   end
 
   # --- Recipient ------------------------------------------------------------
+
+  # Derives a recipient public key with the shared module
+  # (app/javascript/lastsignal/crypto.js) in the invite page's browser
+  # context, for key versions the invite page no longer registers. The page
+  # has already loaded the module under its content security policy, so the
+  # import resolves to the same module instance. Returns it base64url.
+  def derive_public_key_in_browser(passphrase:, kdf_salt_b64u:, kdf_params:, key_version:)
+    _recipient, invite_token = invite_recipient(create(:user), email: "derive-v#{key_version}@example.com")
+    visit accept_invite_path(token: invite_token)
+    expect(page).to have_button("Generate Encryption Key")
+
+    result = page.evaluate_async_script(<<~JS, passphrase, kdf_salt_b64u, kdf_params, key_version)
+      const [passphrase, kdfSaltB64u, kdfParams, keyVersion, done] = arguments;
+      import("lastsignal/crypto")
+        .then(async (crypto) => {
+          const seed = await crypto.deriveSeed(passphrase, kdfSaltB64u, kdfParams);
+          const keypair = await crypto.deriveRecipientKeypair(seed, keyVersion);
+          done({ publicKeyB64u: await crypto.toBase64Url(keypair.publicKey) });
+        })
+        .catch((error) => done({ error: String(error) }));
+    JS
+    expect_no_csp_violations
+
+    result.fetch("publicKeyB64u") { raise "derivation failed in the browser: #{result['error']}" }
+  end
 
   # Registers the recipient's key through the invite page; returns the
   # stored RecipientKey.
@@ -131,20 +184,8 @@ module CryptoFlowHelpers
   # which must stay readable whatever the rules for registering new keys and
   # messages become. Returns the fixture, the author and the recipient.
   def load_stored_message(name)
-    data = JSON.parse(file_fixture("#{STORED_DATA_DIR}/#{name}.json").read)
-
     user = create(:user)
-    recipient = user.recipients.create!(email: "stored-#{name.dasherize}@example.com")
-    recipient.update_columns(state: "accepted", accepted_at: 1.year.ago, invite_token_digest: nil)
-
-    key = data.fetch("recipient_key")
-    RecipientKey.new(
-      recipient: recipient,
-      public_key_b64u: key.fetch("public_key_b64u"),
-      kdf_salt_b64u: key.fetch("kdf_salt_b64u"),
-      kdf_params: key.fetch("kdf_params"),
-      key_version: key.fetch("key_version")
-    ).save!(validate: false)
+    data, recipient = load_stored_recipient(name, user: user)
 
     stored = data.fetch("message")
     message = Message.new(
@@ -168,6 +209,27 @@ module CryptoFlowHelpers
     ).save!(validate: false)
 
     [ data, user, recipient.reload ]
+  end
+
+  # Only the recipient part of a fixture: a recipient of the given author who
+  # accepted the invite in the past and registered the fixture's key, stored
+  # the same way. Returns the fixture and the recipient.
+  def load_stored_recipient(name, user:)
+    data = JSON.parse(file_fixture("#{STORED_DATA_DIR}/#{name}.json").read)
+
+    recipient = user.recipients.create!(email: "stored-#{name.dasherize}@example.com")
+    recipient.update_columns(state: "accepted", accepted_at: 1.year.ago, invite_token_digest: nil)
+
+    key = data.fetch("recipient_key")
+    RecipientKey.new(
+      recipient: recipient,
+      public_key_b64u: key.fetch("public_key_b64u"),
+      kdf_salt_b64u: key.fetch("kdf_salt_b64u"),
+      kdf_params: key.fetch("kdf_params"),
+      key_version: key.fetch("key_version")
+    ).save!(validate: false)
+
+    [ data, recipient.reload ]
   end
 end
 

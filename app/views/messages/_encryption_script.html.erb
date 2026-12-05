@@ -1,6 +1,5 @@
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
-  // Use sumo version for full crypto support including Argon2
-  import sodium from 'libsodium-wrappers-sumo';
+  import { encryptMessage, sealMessageKey } from 'lastsignal/crypto';
 
   async function handleEncryptAndSave() {
     const plaintext = document.getElementById('plaintext').value;
@@ -33,58 +32,35 @@
     statusEl.classList.remove('hidden');
 
     try {
-      // Initialize sodium
-      await sodium.ready;
-
-      statusText.textContent = 'Generating encryption key...';
-
-      // Generate random message key (32 bytes)
-      const msgKey = sodium.randombytes_buf(32);
-      
-      // Generate nonce (24 bytes for XChaCha20-Poly1305)
-      const nonce = sodium.randombytes_buf(24);
-
       statusText.textContent = 'Encrypting message...';
 
-      // Encrypt the message with XChaCha20-Poly1305
-      const plaintextBytes = sodium.from_string(plaintext);
-      const ciphertext = sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(
-        plaintextBytes,
-        null, // additional data (AAD)
-        null, // nsec (unused, must be null)
-        nonce,
-        msgKey
-      );
-
-      // Encode ciphertext and nonce as base64url
-      const ciphertextB64u = sodium.to_base64(ciphertext, sodium.base64_variants.URLSAFE_NO_PADDING);
-      const nonceB64u = sodium.to_base64(nonce, sodium.base64_variants.URLSAFE_NO_PADDING);
+      // Encrypt the message with XChaCha20-Poly1305 under a new random key
+      const { msgKey, ciphertext_b64u: ciphertextB64u, nonce_b64u: nonceB64u } = await encryptMessage(plaintext);
 
       statusText.textContent = 'Wrapping keys for recipients...';
 
-      // Wrap the message key for each recipient using sealed boxes
+      // Wrap the message key for each recipient in the envelope format of
+      // the recipient's key version: sealed box for version 1 keys, X-Wing
+      // for version 2. Recipients keep their key version until they move to
+      // a new key, so one message can carry both.
       const recipientEnvelopes = [];
-      
+
       for (const checkbox of checkboxes) {
         const recipientId = checkbox.value;
-        const publicKeyB64u = checkbox.dataset.publicKey;
-        
+
         // Get delay days for this recipient
         const delayInput = document.querySelector(`input.recipient-delay[data-recipient-id="${recipientId}"]`);
         const delayDays = parseInt(delayInput?.value || 0, 10) || 0;
-        
-        // Decode recipient's public key
-        const publicKey = sodium.from_base64(publicKeyB64u, sodium.base64_variants.URLSAFE_NO_PADDING);
-        
-        // Seal the message key with recipient's public key
-        const encryptedMsgKey = sodium.crypto_box_seal(msgKey, publicKey);
-        const encryptedMsgKeyB64u = sodium.to_base64(encryptedMsgKey, sodium.base64_variants.URLSAFE_NO_PADDING);
-        
+
+        const envelope = await sealMessageKey(
+          msgKey,
+          checkbox.dataset.publicKey,
+          parseInt(checkbox.dataset.keyVersion, 10)
+        );
+
         recipientEnvelopes.push({
           recipient_id: recipientId,
-          encrypted_msg_key_b64u: encryptedMsgKeyB64u,
-          envelope_algo: 'crypto_box_seal',
-          envelope_version: 1,
+          ...envelope,
           delivery_delay_days: delayDays
         });
       }
