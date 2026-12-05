@@ -67,6 +67,13 @@ group :development, :test do
   gem "shoulda-matchers"
 end
 
+group :test do
+  # Browser specs for the client-side crypto: Cuprite drives Chrome directly
+  # over the DevTools protocol, so no chromedriver is needed
+  gem "capybara"
+  gem "cuprite"
+end
+
 group :development do
   # Use console on exceptions pages [https://github.com/rails/web-console]
   gem "web-console"

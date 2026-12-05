@@ -1,0 +1,32 @@
+{
+  "about": [
+    "A recipient key and a message exactly as LastSignal stored them before the hybrid envelope.",
+    "Produced once through the real invite page and message form, in headless Chromium 158,",
+    "with libsodium-wrappers-sumo 0.7.13 (libsodium 1.0.19) as vendored then, and copied from the database.",
+    "Cross-checked with native libsodium 1.0.22. Never regenerate it: it stands for the messages already stored."
+  ],
+  "passphrase": "stored before the upgrade 2026",
+  "plaintext": "Ciao Anna,\nthe documents are in the blue folder, «sotto il tavolo» — top shelf.\nPIN 4721 & <b>not</b> 1234. ☕🔑",
+  "recipient_key": {
+    "public_key_b64u": "U6d2zcgjzd_t2SArfI46W8q8cQECP6v67fYXPhpGrRM",
+    "kdf_salt_b64u": "mGKGY0JSXZVN6LPvw9TeHw",
+    "kdf_params": {
+      "opslimit": 3,
+      "memlimit": 268435456,
+      "algo": "argon2id13"
+    },
+    "key_version": 1
+  },
+  "message": {
+    "label": "Golden message",
+    "ciphertext_b64u": "6bMM4UyXq6C8maAPFdZPm7n1tTb1D1Cjgsf7bxz-OuR-YrSXeLkaY4Z4hCq_o_lGiir9FYg42FmzzRe_3UiXgurqssBCv8ZDxbkoYHU63JJ5cFf6akU5NJ4sCCtvbaqk6uHk3_gaSEtuje5zwGMAnWlJ3AxHV9EA3X9tozLb1quW2PWOB-2h",
+    "nonce_b64u": "xvaB6WXloOEF0p1fdC-KsWzKih_1_fNg",
+    "aead_algo": "xchacha20poly1305_ietf",
+    "payload_version": 1
+  },
+  "envelope": {
+    "encrypted_msg_key_b64u": "Ef3vnAaedOQxFA6g1Ph-XxFZkKamwpjUaZasNDQgeWwbCNzaF4bM5QwMCHbLFrubx4cqoGg0zA0osaXItNdPJOnfO6DkFds_BB363ujQmFA",
+    "envelope_algo": "crypto_box_seal",
+    "envelope_version": 1
+  }
+}

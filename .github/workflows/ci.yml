@@ -25,6 +25,13 @@ jobs:
           RAILS_ENV=test bin/rails db:prepare DATABASE=cache
           RAILS_ENV=test bin/rails db:prepare DATABASE=queue
 
+      # The system specs in spec/system run the crypto pages in the Chrome
+      # preinstalled on the runner and need the compiled stylesheet.
+      - name: Prepare browser specs
+        run: |
+          google-chrome --version
+          bin/rails tailwindcss:build
+
       - name: Run test suite
         run: bin/test
 
