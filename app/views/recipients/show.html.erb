@@ -1,160 +1,149 @@
 <% content_for(:title) { "#{@recipient.display_name} - Recipients - LastSignal" } %>
 
 <div class="max-w-2xl mx-auto">
-  <div class="flex items-center justify-between mb-8">
-    <div>
+  <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div class="min-w-0">
       <nav class="text-sm text-gray-500 mb-2">
-        <%= link_to "Recipients", recipients_path, class: "hover:text-gray-700" %> /
+        <%= link_to "Recipients", recipients_path, class: "link" %> /
       </nav>
-      <h1 class="text-2xl font-bold text-gray-900"><%= @recipient.display_name %></h1>
+      <h1 class="text-2xl font-bold text-gray-900 wrap-anywhere"><%= @recipient.display_name %></h1>
     </div>
-    <div class="flex items-center space-x-4">
+    <div class="flex shrink-0 flex-wrap items-center gap-3">
       <% if @recipient.invited? %>
         <%= button_to "Resend Invite", resend_invite_recipient_path(@recipient),
             method: :post,
             disabled: current_user.delivered?,
-            class: "text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
+            class: "btn-secondary" %>
       <% end %>
       <%= button_to "Remove", recipient_path(@recipient),
           method: :delete,
           disabled: current_user.delivered?,
           data: { turbo_confirm: "Remove #{@recipient.display_name}? They will no longer receive your messages." },
-          class: "text-sm text-red-600 hover:text-red-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
+          class: "btn-danger" %>
     </div>
   </div>
 
-  <!-- Status Card -->
-  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-    <h2 class="text-lg font-medium text-gray-900 mb-4">Status</h2>
-    
+  <section class="card card-pad mb-6" aria-labelledby="recipient-status-heading">
+    <h2 id="recipient-status-heading" class="section-title mb-4">Status</h2>
+
     <dl class="space-y-4">
-      <div class="flex justify-between">
-        <dt class="text-sm font-medium text-gray-500">Email</dt>
-        <dd class="text-sm text-gray-900"><%= @recipient.email %></dd>
+      <div class="flex justify-between gap-4">
+        <dt class="field-label shrink-0">Email</dt>
+        <dd class="min-w-0 text-right text-sm text-gray-900 wrap-anywhere"><%= @recipient.email %></dd>
       </div>
 
       <% if @recipient.name.present? %>
-        <div class="flex justify-between">
-          <dt class="text-sm font-medium text-gray-500">Name</dt>
-          <dd class="text-sm text-gray-900"><%= @recipient.name %></dd>
+        <div class="flex justify-between gap-4">
+          <dt class="field-label shrink-0">Name</dt>
+          <dd class="min-w-0 text-right text-sm text-gray-900 wrap-anywhere"><%= @recipient.name %></dd>
         </div>
       <% end %>
 
-      <div class="flex justify-between">
-        <dt class="text-sm font-medium text-gray-500">Status</dt>
+      <div class="flex items-center justify-between gap-4">
+        <dt class="field-label shrink-0">Status</dt>
         <dd>
           <% if @recipient.accepted? %>
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-              Accepted
-            </span>
+            <span class="badge bg-green-100 text-green-800">Accepted</span>
           <% else %>
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-              Pending Invite
-            </span>
+            <span class="badge bg-yellow-100 text-yellow-800">Pending Invite</span>
           <% end %>
         </dd>
       </div>
 
-      <div class="flex justify-between">
-        <dt class="text-sm font-medium text-gray-500">Added</dt>
-        <dd class="text-sm text-gray-900"><%= @recipient.created_at.strftime("%B %d, %Y at %H:%M UTC") %></dd>
+      <div class="flex justify-between gap-4">
+        <dt class="field-label shrink-0">Added</dt>
+        <dd class="min-w-0 text-right text-sm text-gray-900"><%= @recipient.created_at.strftime("%B %d, %Y at %H:%M UTC") %></dd>
       </div>
 
       <% if @recipient.accepted? && @recipient.accepted_at %>
-        <div class="flex justify-between">
-          <dt class="text-sm font-medium text-gray-500">Accepted</dt>
-          <dd class="text-sm text-gray-900"><%= @recipient.accepted_at.strftime("%B %d, %Y at %H:%M UTC") %></dd>
+        <div class="flex justify-between gap-4">
+          <dt class="field-label shrink-0">Accepted</dt>
+          <dd class="min-w-0 text-right text-sm text-gray-900"><%= @recipient.accepted_at.strftime("%B %d, %Y at %H:%M UTC") %></dd>
         </div>
       <% end %>
 
       <% if @recipient.invited? && @recipient.invite_expires_at %>
-        <div class="flex justify-between">
-          <dt class="text-sm font-medium text-gray-500">Invite expires</dt>
-          <dd class="text-sm text-gray-900">
+        <div class="flex justify-between gap-4">
+          <dt class="field-label shrink-0">Invite expires</dt>
+          <dd class="min-w-0 text-right text-sm text-gray-900">
             <%= @recipient.invite_expires_at.strftime("%B %d, %Y at %H:%M UTC") %>
             <% if @recipient.invite_expires_at < Time.current %>
-              <span class="text-red-500 text-xs">(expired - resend invite)</span>
+              <span class="block text-xs font-medium text-red-700">(expired - resend invite)</span>
             <% else %>
-              <span class="text-gray-400 text-xs">(in <%= distance_of_time_in_words(Time.current, @recipient.invite_expires_at) %>)</span>
+              <span class="block text-xs text-gray-600">(in <%= distance_of_time_in_words(Time.current, @recipient.invite_expires_at) %>)</span>
             <% end %>
           </dd>
         </div>
       <% end %>
     </dl>
-  </div>
+  </section>
 
-  <!-- Key Info (if accepted) -->
   <% if @recipient.accepted? && @recipient.recipient_key %>
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-      <h2 class="text-lg font-medium text-gray-900 mb-4">Encryption Key</h2>
-      
+    <section class="card card-pad mb-6" aria-labelledby="recipient-key-heading">
+      <h2 id="recipient-key-heading" class="section-title mb-4">Encryption Key</h2>
+
       <dl class="space-y-4">
-        <div class="flex justify-between">
-          <dt class="text-sm font-medium text-gray-500">Key version</dt>
-          <dd class="text-sm text-gray-900">
+        <div class="flex items-center justify-between gap-4">
+          <dt class="field-label shrink-0">Key version</dt>
+          <dd class="flex flex-wrap items-center justify-end gap-2 text-sm text-gray-900">
             v<%= @recipient.recipient_key.key_version %>
             <% if @recipient.needs_key_update? %>
-              <span class="badge ml-2 bg-orange-100 text-orange-800">Older key</span>
+              <span class="badge bg-orange-100 text-orange-800">Older key</span>
             <% end %>
           </dd>
         </div>
-        <div class="flex justify-between">
-          <dt class="text-sm font-medium text-gray-500">Registered</dt>
-          <dd class="text-sm text-gray-900"><%= @recipient.recipient_key.created_at.strftime("%B %d, %Y") %></dd>
+        <div class="flex justify-between gap-4">
+          <dt class="field-label shrink-0">Registered</dt>
+          <dd class="min-w-0 text-right text-sm text-gray-900"><%= @recipient.recipient_key.created_at.strftime("%B %d, %Y") %></dd>
         </div>
       </dl>
 
-      <div class="mt-4 p-3 bg-green-50 border border-green-200 rounded-md">
-        <p class="text-sm text-green-700">
-          This recipient can receive encrypted messages. Their public key is stored securely.
-        </p>
-      </div>
+      <p class="mt-4 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+        This recipient can receive encrypted messages. Their public key is stored securely.
+      </p>
 
       <% if @recipient.needs_key_update? %>
-        <div id="key-update" class="notice mt-4 border-orange-200 bg-orange-50">
-          <h3 class="section-title">Ask them to update their key</h3>
-          <p class="mt-1 text-sm text-gray-700">
+        <div id="key-update" class="mt-4 rounded-md border border-orange-200 bg-orange-50 p-4">
+          <h3 class="text-sm font-semibold text-gray-900">Ask them to update their key</h3>
+          <p class="mt-1 text-sm leading-6 text-gray-700">
             Their messages use an older kind of key. The current one also resists attacks by future quantum
             computers. LastSignal can email them a one-time link: on that page they enter their passphrase,
             and their browser makes the new key and moves their messages to it.
           </p>
           <%= render "key_update_note", recipient: @recipient, explained: true %>
-          <div class="mt-3">
-            <%= render "key_update_button", recipient: @recipient %>
+          <div class="mt-4">
+            <%= render "key_update_button", recipient: @recipient, button_class: "btn-secondary" %>
           </div>
         </div>
       <% end %>
-    </div>
+    </section>
   <% end %>
 
-  <!-- Messages assigned to this recipient -->
-  <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-    <h2 class="text-lg font-medium text-gray-900 mb-4">Messages</h2>
-    
+  <section class="card card-pad" aria-labelledby="recipient-messages-heading">
+    <h2 id="recipient-messages-heading" class="section-title mb-4">Messages</h2>
+
     <% if @recipient.messages.any? %>
       <ul class="divide-y divide-gray-200">
         <% @recipient.messages.each do |message| %>
-          <li class="py-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <p class="text-sm font-medium text-gray-900">
-                  <%= message.label.presence || "Untitled Message" %>
-                </p>
-                <p class="text-xs text-gray-500">Created <%= message.created_at.strftime("%B %d, %Y") %></p>
-              </div>
-              <%= link_to "View", message_path(message), class: "text-sm text-blue-600 hover:text-blue-800" %>
+          <li class="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-gray-900 wrap-anywhere">
+                <%= message.label.presence || "Untitled Message" %>
+              </p>
+              <p class="mt-0.5 text-xs text-gray-600">Created <%= message.created_at.strftime("%B %d, %Y") %></p>
             </div>
+            <%= link_to "View", message_path(message), class: "link shrink-0" %>
           </li>
         <% end %>
       </ul>
     <% else %>
-      <p class="text-sm text-gray-500">
+      <p class="text-sm text-gray-600">
         <% if @recipient.accepted? %>
-          No messages assigned yet. <%= link_to "Create a message", new_message_path, class: "text-blue-600 hover:text-blue-800" %> for this recipient.
+          No messages assigned yet. <%= link_to "Create a message", new_message_path, class: "link" %> for this recipient.
         <% else %>
           This recipient needs to accept their invite before they can receive messages.
         <% end %>
       </p>
     <% end %>
-  </div>
+  </section>
 </div>
