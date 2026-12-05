@@ -87,9 +87,73 @@ RSpec.describe "Tokens in the logs", type: :request do
     end
 
     it "still logs ordinary paths as they are" do
-      log = capture_log { get login_path }
+      log = capture_log do
+        get login_path
+        get "//auth/login"
+      end
 
       expect(log).to include('Started GET "/auth/login"')
+      expect(log).to include('Started GET "//auth/login"')
+    end
+  end
+
+  # Rails serves a link with repeated slashes like the link itself, and
+  # refuses one with another verb, an extra segment or a parameter that does
+  # not decode with an error whose message quotes what was asked for.
+  describe "token links spelled differently" do
+    let(:raw_token) { SecureRandom.urlsafe_base64(32) }
+
+    it "does not log the key update token of a link opened with repeated slashes" do
+      recipient = create(:recipient, :accepted, user: user, key_version: 1)
+      raw_token = recipient.generate_key_update_token!
+
+      log = capture_log do
+        get "//key_update/#{raw_token}"
+        expect(response).to have_http_status(:ok)
+        get "/key_update//#{raw_token}"
+        expect(response).to have_http_status(:ok)
+      end
+
+      expect(log.scan('Started GET "/key_update/[FILTERED]"').size).to eq(2)
+      expect(log).not_to include(raw_token)
+    end
+
+    LogRedaction::TOKEN_PATH_PREFIXES.each do |prefix|
+      describe "under #{prefix}" do
+        let(:link) { "#{prefix}/#{raw_token}" }
+
+        it "does not log the token for any verb, extra segment or repeated slash" do
+          spellings = [
+            link, "#{link}/", "#{link}/extra", "#{link}/extra/more", "#{link}.", "#{link}.a.b", "#{link}.json",
+            "/#{link}", "#{prefix}//#{raw_token}", "#{prefix.sub(%r{(?<=.)/}, '//')}///#{raw_token}//extra"
+          ]
+
+          log = capture_log do
+            %w[GET HEAD POST PUT PATCH DELETE OPTIONS].each do |verb|
+              spellings.each { |path| process(verb.downcase.to_sym, path) }
+            end
+          end
+
+          expect(log).not_to include(raw_token)
+          expect(log).to include(%(Started PUT "#{prefix}/[FILTERED]"))
+          expect(log).to include(%(ActionController::RoutingError for PUT "#{prefix}/[FILTERED]"))
+          expect(log).to include(%(ActionController::RoutingError for GET "#{prefix}/[FILTERED]/extra"))
+        end
+
+        it "does not log a token followed by bytes that do not decode" do
+          log = capture_log { get "#{link}%FF" }
+
+          expect(response).to have_http_status(:bad_request)
+          expect(log).not_to include(raw_token)
+          expect(log).to include(%(ActionController::BadRequest for GET "#{prefix}/[FILTERED]"))
+        end
+      end
+    end
+
+    it "still logs the message of an error anywhere else" do
+      log = capture_log { get "/no/such/page" }
+
+      expect(log).to include('ActionController::RoutingError (No route matches [GET] "/no/such/page")')
     end
   end
 

@@ -20,9 +20,15 @@ module LogRedaction
     /trusted_contact
   ].freeze
 
-  TOKEN_PATH = %r{\A(#{TOKEN_PATH_PREFIXES.map { |prefix| Regexp.escape(prefix) }.join("|")})/[^/?]+}
+  # Repeated slashes match too: Rails squeezes them before routing, so
+  # "//invites//<token>" opens the same page as "/invites/<token>".
+  TOKEN_PATH = %r{\A(#{TOKEN_PATH_PREFIXES.map { |prefix| Regexp.escape(prefix).gsub("/", "/+") }.join("|")})/+[^/?]+}
 
   def self.path(path)
-    path.to_s.sub(TOKEN_PATH) { "#{Regexp.last_match(1)}/#{FILTERED}" }
+    path.to_s.sub(TOKEN_PATH) { "#{Regexp.last_match(1).squeeze('/')}/#{FILTERED}" }
+  end
+
+  def self.token_path?(path)
+    TOKEN_PATH.match?(path.to_s)
   end
 end

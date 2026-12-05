@@ -44,7 +44,7 @@ Caddy automatically provisions Let's Encrypt certificates.
 
 ## Logs and access links
 
-Every link LastSignal sends by email (login, check-in, invite, delivery, trusted contact) carries a secret token in its URL path. The app keeps those tokens out of its own logs: request lines show `[FILTERED]` in their place, mail jobs are logged without their arguments, and the built-in proxy's request log is off.
+Every link LastSignal sends by email (login, check-in, invite, key update, delivery, trusted contact) carries a secret token in its URL path. The app keeps those tokens out of its own logs: request lines show `[FILTERED]` in their place, also when the link is opened with repeated slashes; a request for such a link that the app refuses (another HTTP method, extra path segments, characters that do not decode) is logged as an error without its message, which would quote the path; mail jobs are logged without their arguments; and the built-in proxy's request log is off.
 
 Two things remain yours to watch:
 
