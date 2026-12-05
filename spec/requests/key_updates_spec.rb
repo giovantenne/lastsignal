@@ -484,6 +484,16 @@ RSpec.describe "Key updates", type: :request do
         expect(recipient.reload.recipient_key.key_version).to eq(1)
       end
 
+      it "refuses a link the author replaced meanwhile" do
+        before_the_update { Recipient.find(recipient.id).generate_key_update_token! }
+
+        submit
+
+        expect(response).to have_http_status(:gone)
+        expect(recipient.reload.recipient_key.key_version).to eq(1)
+        expect(recipient.key_update_valid?).to be(true)
+      end
+
       it "lets only the first of two submissions through" do
         recipient.message_recipients.destroy_all
         first_key = random_b64u(1216)
