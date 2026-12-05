@@ -141,6 +141,71 @@ module CryptoFlowHelpers
     recipient.reload.recipient_key
   end
 
+  # A recipient who accepted before version 2 keys existed: derives their
+  # version 1 key from the passphrase in the browser, as the invite page
+  # did then, and stores it the way it sits in the database. Returns the
+  # recipient.
+  def create_version1_recipient(user, email:, passphrase:)
+    kdf_salt_b64u = Base64.urlsafe_encode64(SecureRandom.random_bytes(16), padding: false)
+    kdf_params = AppConfig.kdf_params.stringify_keys
+    public_key_b64u = derive_public_key_in_browser(
+      passphrase: passphrase, kdf_salt_b64u: kdf_salt_b64u, kdf_params: kdf_params, key_version: 1
+    )
+
+    recipient = user.recipients.create!(email: email)
+    recipient.update_columns(state: "accepted", accepted_at: 1.year.ago, invite_token_digest: nil)
+    RecipientKey.new(
+      recipient: recipient, public_key_b64u: public_key_b64u, kdf_salt_b64u: kdf_salt_b64u,
+      kdf_params: kdf_params, key_version: 1
+    ).save!(validate: false)
+
+    recipient.reload
+  end
+
+  # The key update page, opened from the link in the email.
+  def open_key_update(raw_token)
+    page.driver.browser.network.clear_traffic
+    visit key_update_path(token: raw_token)
+    expect(page).to have_button("Update My Key")
+  end
+
+  # Types the passphrase on the key update page already open. Follow with
+  # expect_key_updated or expect_key_update_refused, which wait.
+  def submit_key_update(passphrase:)
+    fill_in "passphrase", with: passphrase
+    click_on "Update My Key"
+  end
+
+  def expect_key_updated
+    expect(page).to have_text("Your key is updated")
+    expect_no_csp_violations
+  end
+
+  # The page must stay usable for another attempt.
+  def expect_key_update_refused(message)
+    expect(page).to have_css("#error-message", text: message)
+    expect(page).to have_button("Update My Key", disabled: false)
+    expect(page).to have_no_text("Your key is updated")
+    expect_no_csp_violations
+  end
+
+  # Requests the key update page has sent to the server since it was opened.
+  def key_update_submissions
+    page.driver.browser.network.traffic.select do |exchange|
+      exchange.request&.method == "POST" && URI(exchange.request.url).path.start_with?("/key_update/")
+    end
+  end
+
+  # Everything stored for a recipient's key and envelopes, to compare before
+  # and after.
+  def stored_key_and_envelopes(recipient)
+    recipient.reload
+    {
+      key: recipient.recipient_key.attributes,
+      envelopes: recipient.message_recipients.order(:id).map(&:attributes)
+    }
+  end
+
   def open_delivery(raw_token)
     visit delivery_path(token: raw_token)
     expect(page).to have_button("Decrypt Messages")

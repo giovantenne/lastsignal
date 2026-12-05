@@ -72,6 +72,14 @@ Rails.application.routes.draw do
   end
 
   # ============================================================================
+  # Recipient Key Update (public, token-based)
+  # ============================================================================
+  scope :key_update do
+    get  ":token", to: "key_updates#show", as: :key_update
+    post ":token", to: "key_updates#update"
+  end
+
+  # ============================================================================
   # Delivery (public, token-based)
   # ============================================================================
   scope :delivery do

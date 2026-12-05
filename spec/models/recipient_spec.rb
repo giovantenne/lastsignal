@@ -50,6 +50,62 @@ RSpec.describe Recipient, type: :model do
         expect(Recipient.with_keys).not_to include(recipient)
       end
     end
+
+    describe ".with_outdated_key" do
+      it "includes accepted recipients with a version 1 key only" do
+        outdated = create(:recipient, :accepted, key_version: 1)
+        current = create(:recipient, :accepted)
+        invited = create(:recipient)
+
+        expect(Recipient.with_outdated_key).to contain_exactly(outdated)
+        expect([ outdated, current, invited ].map(&:needs_key_update?)).to eq([ true, false, false ])
+      end
+    end
+  end
+
+  describe "key update links" do
+    let(:recipient) { create(:recipient, :accepted, key_version: 1) }
+
+    it "stores a digest of the token and an expiry" do
+      freeze_time do
+        raw_token = recipient.generate_key_update_token!
+
+        expect(recipient).to have_attributes(
+          key_update_token_digest: Digest::SHA256.hexdigest(raw_token),
+          key_update_sent_at: Time.current,
+          key_update_expires_at: AppConfig.key_update_token_ttl_days.days.from_now
+        )
+        expect(Recipient.find_by_key_update_token(raw_token)).to eq(recipient)
+        expect(recipient.key_update_token_current?(raw_token)).to be(true)
+        expect(recipient.key_update_valid?).to be(true)
+      end
+    end
+
+    it "replaces the previous link" do
+      first = recipient.generate_key_update_token!
+      second = recipient.generate_key_update_token!
+
+      expect(Recipient.find_by_key_update_token(first)).to be_nil
+      expect(recipient.key_update_token_current?(first)).to be(false)
+      expect(Recipient.find_by_key_update_token(second)).to eq(recipient)
+    end
+
+    it "is not valid once expired, or for a recipient who no longer needs it" do
+      recipient.generate_key_update_token!
+      travel_to(recipient.key_update_expires_at + 1.second) { expect(recipient.key_update_valid?).to be(false) }
+
+      recipient.recipient_key.update_columns(key_version: 2)
+      expect(recipient.reload.key_update_valid?).to be(false)
+    end
+
+    it "finds nothing for a blank or unknown token" do
+      recipient.generate_key_update_token!
+
+      expect(Recipient.find_by_key_update_token(nil)).to be_nil
+      expect(Recipient.find_by_key_update_token("")).to be_nil
+      expect(Recipient.find_by_key_update_token("invalid")).to be_nil
+      expect(recipient.key_update_token_current?(nil)).to be(false)
+    end
   end
 
   describe "#generate_invite_token!" do

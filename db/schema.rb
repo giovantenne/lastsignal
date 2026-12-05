@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_04_03_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_100000) do
   create_table "audit_logs", force: :cascade do |t|
     t.string "action", null: false
     t.string "actor_type", null: false
@@ -98,12 +98,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_04_03_110000) do
     t.datetime "invite_expires_at"
     t.datetime "invite_sent_at"
     t.string "invite_token_digest"
+    t.datetime "key_update_expires_at"
+    t.datetime "key_update_sent_at"
+    t.string "key_update_token_digest"
     t.string "name"
     t.string "passphrase_hint", limit: 280
     t.string "state", default: "invited", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.index ["invite_token_digest"], name: "index_recipients_on_invite_token_digest", unique: true
+    t.index ["key_update_token_digest"], name: "index_recipients_on_key_update_token_digest", unique: true
     t.index ["state"], name: "index_recipients_on_state"
     t.index ["user_id", "email"], name: "index_recipients_on_user_id_and_email", unique: true
     t.index ["user_id"], name: "index_recipients_on_user_id"

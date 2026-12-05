@@ -46,6 +46,10 @@ class AuditLog < ApplicationRecord
     external_checkin_token_revoked
     delivery_token_invalid
     invite_token_invalid
+    recipient_key_update_requested
+    recipient_key_updated
+    recipient_key_update_refused
+    key_update_token_invalid
   ].freeze
 
   validates :actor_type, presence: true, inclusion: { in: ACTOR_TYPES }

@@ -183,6 +183,12 @@ module AppConfig
       INVITE_TOKEN_TTL_DAYS
     end
 
+    # Key update links (an accepted recipient moving to the current key
+    # version) last as long as invite links.
+    def key_update_token_ttl_days
+      INVITE_TOKEN_TTL_DAYS
+    end
+
     # Trusted contact
     def trusted_contact_default_pause_duration_hours
       TRUSTED_CONTACT_DEFAULT_PAUSE_DURATION_HOURS

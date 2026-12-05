@@ -2,10 +2,10 @@
 
 # Keeps the secret part of token URLs out of the logs.
 #
-# Every public flow (login, check-in, invite, delivery, trusted contact) is
-# reached through a link whose path carries a token. Rails filters request
-# parameters, but it logs the path as it is, so the token would end up in the
-# "Started GET ..." line.
+# Every public flow (login, check-in, invite, key update, delivery, trusted
+# contact) is reached through a link whose path carries a token. Rails
+# filters request parameters, but it logs the path as it is, so the token
+# would end up in the "Started GET ..." line.
 module LogRedaction
   FILTERED = "[FILTERED]"
 
@@ -15,6 +15,7 @@ module LogRedaction
     /auth/verify
     /checkin/confirm
     /invites
+    /key_update
     /delivery
     /trusted_contact
   ].freeze

@@ -10,10 +10,12 @@ class CleanupExpiredTokensJob < ApplicationJob
 
     deleted_magic_links = cleanup_magic_link_tokens(older_than_hours)
     deleted_invite_tokens = cleanup_expired_invites(older_than_hours)
+    deleted_key_update_tokens = cleanup_expired_key_updates(older_than_hours)
 
     Rails.logger.info "[CleanupExpiredTokensJob] Completed: " \
                       "#{deleted_magic_links} magic link tokens, " \
-                      "#{deleted_invite_tokens} expired invites"
+                      "#{deleted_invite_tokens} expired invites, " \
+                      "#{deleted_key_update_tokens} expired key update links"
   end
 
   private
@@ -30,5 +32,12 @@ class CleanupExpiredTokensJob < ApplicationJob
     Recipient.where(state: "invited")
              .where("invite_expires_at < ?", threshold)
              .update_all(invite_token_digest: nil)
+  end
+
+  def cleanup_expired_key_updates(older_than_hours)
+    threshold = older_than_hours.hours.ago
+    Recipient.where.not(key_update_token_digest: nil)
+             .where("key_update_expires_at < ?", threshold)
+             .update_all(key_update_token_digest: nil)
   end
 end
