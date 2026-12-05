@@ -14,4 +14,7 @@ pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
 #                               sha256 4c94708f7e78eac7a32b29e2ce0ff96f4bd599d78c129f27bf8a061e20776c8c
 pin "libsodium-wrappers-sumo", preload: true
 pin "libsodium-sumo", preload: true
+# Key derivation, envelopes and message encryption, imported by the invite,
+# message form and delivery pages.
+pin "lastsignal/crypto", to: "lastsignal/crypto.js"
 pin_all_from "app/javascript/controllers", under: "controllers"
