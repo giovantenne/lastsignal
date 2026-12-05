@@ -83,6 +83,18 @@ RSpec.describe "Asking recipients to update their key", type: :request do
       expect(flash[:alert]).to be_nil
     end
 
+    # A row stored before a validation existed, or before it was tightened.
+    it "asks a recipient whose stored row today's validations would refuse" do
+      outdated.update_columns(passphrase_hint: "x" * 281)
+
+      expect {
+        post request_key_update_recipient_path(outdated)
+      }.to have_enqueued_mail(RecipientMailer, :key_update_request).with(outdated, String)
+
+      expect(response).to redirect_to(recipients_path)
+      expect(outdated.reload.key_update_valid?).to be(true)
+    end
+
     it "returns to the page it was asked from" do
       post request_key_update_recipient_path(outdated), headers: { "HTTP_REFERER" => recipient_url(outdated) }
 

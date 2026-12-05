@@ -40,14 +40,17 @@ class Recipient < ApplicationRecord
     end
   end
 
-  # Generate invite token and set expiration
+  # Generate invite token and set expiration. Without the recipient's own
+  # validations, as for the key update link below.
   def generate_invite_token!
     raw_token = SecureRandom.urlsafe_base64(32)
+    now = Time.current
 
-    update!(
+    update_columns(
       invite_token_digest: self.class.digest(raw_token),
-      invite_sent_at: Time.current,
-      invite_expires_at: AppConfig.invite_token_ttl_days.days.from_now
+      invite_sent_at: now,
+      invite_expires_at: now + AppConfig.invite_token_ttl_days.days,
+      updated_at: now
     )
 
     raw_token
@@ -102,13 +105,18 @@ class Recipient < ApplicationRecord
   end
 
   # Returns the raw token for the email. A new link replaces the previous one.
+  # Without the recipient's own validations: nothing they check changes
+  # here, and an email or hint that today's rules would refuse must not
+  # keep the recipient on the old key.
   def generate_key_update_token!
     raw_token = SecureRandom.urlsafe_base64(32)
+    now = Time.current
 
-    update!(
+    update_columns(
       key_update_token_digest: self.class.digest(raw_token),
-      key_update_sent_at: Time.current,
-      key_update_expires_at: AppConfig.key_update_token_ttl_days.days.from_now
+      key_update_sent_at: now,
+      key_update_expires_at: now + AppConfig.key_update_token_ttl_days.days,
+      updated_at: now
     )
 
     raw_token

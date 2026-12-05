@@ -280,6 +280,17 @@ RSpec.describe "Recipients", type: :request do
         expect(response).to redirect_to(recipients_path)
       end
 
+      it "resends the invite of a recipient whose stored row today's validations would refuse" do
+        create(:recipient, user: user, email: "stored@example.com")
+        recipient.update_columns(email: "Stored@Example.com")
+
+        expect {
+          post resend_invite_recipient_path(recipient)
+        }.to have_enqueued_mail(RecipientMailer, :invite)
+
+        expect(response).to redirect_to(recipients_path)
+      end
+
       # Each new link replaces the one the recipient may be about to use.
       it "does not send another invite while the previous one is less than 10 minutes old" do
         post resend_invite_recipient_path(recipient)

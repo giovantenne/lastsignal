@@ -126,6 +126,26 @@ RSpec.describe Recipient, type: :model do
       expect(Recipient.find_by_key_update_token(second)).to eq(recipient)
     end
 
+    # Nothing validated changes: a stored row that today's rules would refuse
+    # can still be sent a link, as it can still spend one (apply_key_update!).
+    it "is stored without running the recipient's validations" do
+      recipient.update_columns(passphrase_hint: "x" * 281, updated_at: 1.day.ago)
+      expect(recipient.reload).not_to be_valid
+
+      freeze_time do
+        raw_token = recipient.generate_key_update_token!
+
+        expect(recipient.reload).to have_attributes(
+          key_update_token_digest: Digest::SHA256.hexdigest(raw_token),
+          key_update_sent_at: Time.current,
+          key_update_expires_at: AppConfig.key_update_token_ttl_days.days.from_now,
+          updated_at: Time.current,
+          passphrase_hint: "x" * 281
+        )
+        expect(recipient.key_update_valid?).to be(true)
+      end
+    end
+
     it "is not valid once expired, or for a recipient who no longer needs it" do
       recipient.generate_key_update_token!
       travel_to(recipient.key_update_expires_at + 1.second) { expect(recipient.key_update_valid?).to be(false) }
@@ -167,6 +187,26 @@ RSpec.describe Recipient, type: :model do
     it "sets invite_expires_at" do
       recipient.generate_invite_token!
       expect(recipient.invite_expires_at).to be > Time.current
+    end
+
+    # As for key update links: nothing validated changes.
+    it "is stored without running the recipient's validations" do
+      create(:recipient, user: recipient.user, email: "stored@example.com")
+      recipient.update_columns(email: "Stored@Example.com", updated_at: 1.day.ago)
+      expect(recipient.reload).not_to be_valid
+
+      freeze_time do
+        raw_token = recipient.generate_invite_token!
+
+        expect(recipient.reload).to have_attributes(
+          invite_token_digest: Digest::SHA256.hexdigest(raw_token),
+          invite_sent_at: Time.current,
+          invite_expires_at: AppConfig.invite_token_ttl_days.days.from_now,
+          updated_at: Time.current,
+          email: "Stored@Example.com"
+        )
+        expect(recipient.invite_valid?).to be(true)
+      end
     end
   end
 
