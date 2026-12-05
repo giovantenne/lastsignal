@@ -11,6 +11,8 @@ module LogRedaction
 
   # One entry per route scope that takes a :token segment in config/routes.rb.
   # spec/lib/log_redaction_spec.rb fails if a token route is missing here.
+  # Responses under these paths also tell the browser to keep the path out
+  # of the Referer header (config/initializers/security_headers.rb).
   TOKEN_PATH_PREFIXES = %w[
     /auth/verify
     /checkin/confirm
