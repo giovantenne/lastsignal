@@ -71,6 +71,16 @@ docker compose -f docker-compose.prod.yaml --env-file .env.production up -d --bu
 
 The container entrypoint (`bin/docker-entrypoint`) runs `bin/rails db:prepare` every time the app server starts. It creates or migrates all three SQLite databases (primary, `cache` and `queue`), so a release's migrations are applied automatically on restart and no manual command is needed after an update. Do not run `db:prepare` by hand right after the first `up -d`: it races the entrypoint on a fresh volume.
 
+### Updating to 1.2
+
+Version 1.2 seals message keys with a hybrid key (X25519 + ML-KEM-768) instead of X25519 alone. Nothing needs to be run by hand, but:
+
+- **Back up the storage volume first** ([Storage Backups](#storage-backups)). Once a recipient has registered a new key, an older release cannot open or edit their messages, so going back means restoring that backup or returning to 1.2.
+- **Existing recipients keep their old key until they update it.** After the update, the dashboard lists them: warn each one, then use "Ask to update key" on the recipients page. They need the passphrase they already have; it does not change.
+- **Backups taken before a recipient updated still contain their old envelopes.** Delete the ones you no longer need once your recipients have updated.
+
+Details are in [Encryption format](encryption.md).
+
 ## Building from source / other architectures
 
 The published image is built for `linux/amd64` and `linux/arm64`, so x86-64 servers, Raspberry Pi 4/5 with a 64-bit OS and Apple Silicon hosts all pull a native image with plain `up -d`. On other architectures, or if you want to run a patched checkout, build the image locally from the repo's `Dockerfile` by adding `--build`:
