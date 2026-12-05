@@ -38,6 +38,42 @@ RSpec.describe Recipient, type: :model do
     end
   end
 
+  # However the address is changed, the links sent to the old one go with it.
+  describe "changing the email" do
+    it "forgets the invite link" do
+      recipient = create(:recipient)
+      raw_token = recipient.generate_invite_token!
+
+      recipient.update!(email: "new@example.com")
+
+      expect(Recipient.find_by_invite_token(raw_token)).to be_nil
+      expect(recipient.reload).to have_attributes(invite_token_digest: nil, invite_expires_at: nil)
+      expect(recipient.invite_valid?).to be(false)
+    end
+
+    it "forgets the key update link" do
+      recipient = create(:recipient, :accepted, key_version: 1)
+      raw_token = recipient.generate_key_update_token!
+
+      recipient.update!(email: "new@example.com")
+
+      expect(Recipient.find_by_key_update_token(raw_token)).to be_nil
+      expect(recipient.reload).to have_attributes(
+        key_update_token_digest: nil, key_update_sent_at: nil, key_update_expires_at: nil
+      )
+    end
+
+    it "keeps both links when only the name or the spelling of the address changes" do
+      recipient = create(:recipient, email: "same@example.com")
+      raw_token = recipient.generate_invite_token!
+
+      recipient.update!(name: "Another Name", email: " SAME@example.com ")
+
+      expect(Recipient.find_by_invite_token(raw_token)).to eq(recipient)
+      expect(recipient.invite_valid?).to be(true)
+    end
+  end
+
   describe "scopes" do
     describe ".with_keys" do
       it "includes accepted recipients with keys" do

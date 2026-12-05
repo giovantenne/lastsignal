@@ -57,9 +57,31 @@ class RecipientsController < ApplicationController
   end
 
   # PATCH/PUT /recipients/:id
+  # A change of address forgets the links sent to the old one
+  # (Recipient#forget_sent_links). A recipient who has not accepted yet gets
+  # a new invite at the new address; one who was asked to update their key
+  # is asked again by the author, when they expect it.
   def update
     if @recipient.update(recipient_params)
       flash[:notice] = "Recipient updated."
+
+      if @recipient.saved_change_to_email?
+        AuditLog.log(
+          action: "recipient_email_changed",
+          user: current_user,
+          metadata: { recipient_id: @recipient.id },
+          request: request
+        )
+
+        if @recipient.invited?
+          send_invite
+          flash[:notice] += " A new invite was sent to #{@recipient.email}; " \
+                            "the link sent to the previous address no longer works."
+        elsif @recipient.saved_change_to_key_update_token_digest?
+          flash[:notice] += " The key update link sent to the previous address no longer works."
+        end
+      end
+
       redirect_to recipients_path
     else
       flash.now[:alert] = "Please correct the errors below."
@@ -84,16 +106,7 @@ class RecipientsController < ApplicationController
       return
     end
 
-    raw_token = @recipient.generate_invite_token!
-    RecipientMailer.invite(@recipient, raw_token).deliver_later
-
-    AuditLog.log(
-      action: "recipient_invite_sent",
-      user: current_user,
-      actor_type: "system",
-      metadata: { recipient_id: @recipient.id },
-      request: request
-    )
+    send_invite
 
     flash[:notice] = "Invite resent to #{@recipient.email}."
     redirect_to recipients_path
@@ -127,6 +140,21 @@ class RecipientsController < ApplicationController
   end
 
   private
+
+  # A new invite link, which replaces the previous one, emailed to the
+  # recipient's current address.
+  def send_invite
+    raw_token = @recipient.generate_invite_token!
+    RecipientMailer.invite(@recipient, raw_token).deliver_later
+
+    AuditLog.log(
+      action: "recipient_invite_sent",
+      user: current_user,
+      actor_type: "system",
+      metadata: { recipient_id: @recipient.id },
+      request: request
+    )
+  end
 
   def set_recipient
     @recipient = current_user.recipients.find(params[:id])

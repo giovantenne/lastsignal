@@ -19,6 +19,9 @@ class Recipient < ApplicationRecord
 
   before_validation :normalize_email
   before_validation :normalize_passphrase_hint
+  # Links already sent went to the old address, and whoever reads that
+  # mailbox is not the recipient any more.
+  before_update :forget_sent_links, if: :will_save_change_to_email?
 
   scope :with_keys, -> { accepted.joins(:recipient_key) }
   # Accepted recipients whose key is of an older version than the one new
@@ -251,6 +254,14 @@ class Recipient < ApplicationRecord
 
   def normalize_email
     self.email = email&.downcase&.strip
+  end
+
+  def forget_sent_links
+    self.invite_token_digest = nil
+    self.invite_expires_at = nil
+    self.key_update_token_digest = nil
+    self.key_update_sent_at = nil
+    self.key_update_expires_at = nil
   end
 
   def normalize_passphrase_hint
