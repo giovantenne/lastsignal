@@ -347,6 +347,19 @@ RSpec.describe "Key updates", type: :request do
         expect(response).to have_http_status(:forbidden)
       end
 
+      it "answers like an invalid link when the author removed the recipient meanwhile" do
+        allow_any_instance_of(Recipient).to receive(:apply_key_update!).and_wrap_original do |original, **kwargs|
+          Recipient.find(recipient.id).destroy!
+          original.call(**kwargs)
+        end
+
+        submit
+
+        expect(response).to have_http_status(:not_found)
+        expect(error).to eq("This key update link is not valid. It may have been used already or replaced by a newer one.")
+        expect(Recipient.exists?(recipient.id)).to be(false)
+      end
+
       it "changes nothing for a recipient who already has a version 2 key" do
         recipient.recipient_key.update_columns(key_version: 2, public_key_b64u: random_b64u(1216))
         before = stored_state(recipient)
@@ -368,7 +381,10 @@ RSpec.describe "Key updates", type: :request do
 
           submit(public_key_b64u: random_b64u(32), key_version: 2)
           expect(response).to have_http_status(:unprocessable_content)
-          expect(error).to include("Public key b64u must be 1216 bytes")
+          expect(error).to eq(
+            "Your key could not be updated, and nothing was changed. Please let #{author.email} know: " \
+            "Public key b64u must be 1216 bytes, base64url encoded without padding"
+          )
         end
       end
 

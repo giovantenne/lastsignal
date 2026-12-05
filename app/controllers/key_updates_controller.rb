@@ -107,7 +107,14 @@ class KeyUpdatesController < ApplicationController
     render json: { error: message }, status: status
   rescue ActiveRecord::RecordInvalid => e
     log_refusal(recipient, "invalid")
-    render json: { error: e.message }, status: :unprocessable_entity
+    render json: {
+      error: "Your key could not be updated, and nothing was changed. Please let #{recipient.user.email} know: " +
+             (e.record&.errors&.full_messages.presence || [ e.message ]).to_sentence
+    }, status: :unprocessable_entity
+  rescue ActiveRecord::RecordNotFound
+    # The author removed the recipient between the lookup and the update.
+    log_invalid_token("not_found")
+    render json: { error: INVALID_LINK }, status: :not_found
   end
 
   private
