@@ -26,13 +26,16 @@ for the default email-first model.
 
 - **End-to-end encrypted** - Server never sees plaintext messages
 - **Zero-knowledge architecture** - Even the operator can't read your data
-- **Modern cryptography** - Argon2id (256MB) + XChaCha20-Poly1305 + X25519
+- **Modern cryptography** - Argon2id (256MB) + XChaCha20-Poly1305 + X-Wing (X25519 + ML-KEM-768)
+- **Hybrid post-quantum key wrapping** - Message keys stay protected as long as either X25519 or ML-KEM-768 holds
 - **Auditable** - Audit the code yourself
 
 **⚠️ Critical: Strong Passphrases Required**
 
 LastSignal uses a **server-generated KDF salt** stored alongside recipient public keys. This is a deliberate architectural trade-off that enables deterministic key regeneration from passphrases, but it introduces a specific threat:
 **if an attacker gains access to the database** (via server compromise, data breach, malicious operator, or law enforcement request), they obtain the salt and can attempt **offline brute-force attacks** against recipient passphrases without any rate limiting.
+
+Recipients who accepted an invite before the hybrid format keep an X25519-only key until they update it with their passphrase: the dashboard shows who they are and lets you ask them. See [Encryption format](docs/encryption.md).
 
 **[Full Security Documentation →](https://lastsignal.app/security)**
 
@@ -112,6 +115,7 @@ Health check: `http://YOUR_SERVER/up` should return `200`.
 
 - **[Kamal](docs/deploy-kamal.md)**: build and deploy over SSH with Kamal's own TLS proxy, using `config/deploy.yml`.
 - **[docker-compose in depth](docs/deploy-docker-compose.md)**: reverse proxy, updating, building from source, email deliverability, storage backups.
+- **[Encryption format](docs/encryption.md)**: what is stored, the hybrid key format, how recipients with an older key update it, known limits.
 - **[Development](docs/development.md)**: local stack with letter_opener, Docker quick trial with Mailhog, the E2EE demo flow and the test suite.
 
 ## ⚙️ Defaults
