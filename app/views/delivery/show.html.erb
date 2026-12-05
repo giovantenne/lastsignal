@@ -141,7 +141,7 @@
 </script>
 
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
-  import { ready, deriveSeed, openEnvelope, decryptMessage } from 'lastsignal/crypto';
+  import { ready, deriveSeed, openEnvelope, decryptMessage, wipe } from 'lastsignal/crypto';
 
   let payloadCache = null;
 
@@ -217,15 +217,17 @@
       const decryptedMessages = [];
 
       for (const msg of data.messages) {
+        let seed = null;
+        let msgKey = null;
         try {
           // Derive seed using Argon2id
-          const seed = await deriveSeed(passphrase, msg.kdf_salt_b64u, msg.kdf_params);
+          seed = await deriveSeed(passphrase, msg.kdf_salt_b64u, msg.kdf_params);
 
           setStatus(`Decrypting message ${decryptedMessages.length + 1}...`, 'info');
 
           // Open the message key with the keypair for the envelope's version
           // (sealed box for version 1, X-Wing for version 2)
-          const msgKey = await openEnvelope(msg, seed);
+          msgKey = await openEnvelope(msg, seed);
 
           // Decrypt the message
           const plaintext = await decryptMessage(msg, msgKey);
@@ -242,6 +244,8 @@
             created_at: msg.created_at,
             error: 'Failed to decrypt. Passphrase may be incorrect.'
           });
+        } finally {
+          await wipe(seed, msgKey);
         }
       }
 

@@ -60,6 +60,18 @@ export async function ready() {
   await sodium.ready;
 }
 
+// Overwrites secrets the page no longer needs (seeds, private keys, message
+// keys) with zeros. Best effort: JavaScript may have copied them elsewhere,
+// but the buffers this module hands out do not linger with their contents.
+// Skips anything that is not a byte array, so callers can pass values that
+// were never set.
+export async function wipe(...buffers) {
+  await sodium.ready;
+  for (const buffer of buffers) {
+    if (buffer instanceof Uint8Array) sodium.memzero(buffer);
+  }
+}
+
 // --- Encoding ---------------------------------------------------------------
 
 export async function toBase64Url(bytes) {
