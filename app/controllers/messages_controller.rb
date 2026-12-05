@@ -139,7 +139,7 @@ class MessagesController < ApplicationController
     record = error.record
     return error.message unless record.is_a?(MessageRecipient) && record.errors.of_kind?(:envelope_version, :recipient_key_changed)
 
-    "The encryption key of #{record.recipient&.name || 'a recipient'} changed after this page was opened, " \
+    "The encryption key of #{record.recipient&.display_name || 'a recipient'} changed after this page was opened, " \
       "so the message was not saved. Copy your text, reload the page and save again. (#{error.message})"
   end
 
