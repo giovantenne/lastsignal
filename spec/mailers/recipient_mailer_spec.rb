@@ -21,6 +21,20 @@ RSpec.describe RecipientMailer, type: :mailer do
       expect(mail.body.encoded).to include(raw_token)
     end
 
+    # The recipient types the passphrase on this site more than once (to open
+    # messages, and once to update an older key), so the promise is about
+    # sending it, and names the site.
+    it "says where the passphrase is typed and that it is never sent" do
+      site_address = Rails.application.routes.url_helpers.root_url(**ActionMailer::Base.default_url_options).chomp("/")
+
+      [ mail.html_part, mail.text_part ].each do |part|
+        body = part.decoded.squish
+        expect(body).to include("will never ask you to send your passphrase to anyone")
+        expect(body).to include(site_address)
+        expect(body).not_to include("never ask you for your passphrase")
+      end
+    end
+
     it "includes expiration info" do
       expect(mail.body.encoded).to include(AppConfig.invite_token_ttl_days.to_s)
     end
@@ -37,16 +51,20 @@ RSpec.describe RecipientMailer, type: :mailer do
       expect(mail.subject).to eq("sender@example.com asks you to update your encryption key on #{AppConfig.smtp_from_name}")
     end
 
+    it "shows the link as text in the HTML part, not only behind a button" do
+      expect(mail.html_part.decoded).to match(%r{<code>[^<]*/key_update/#{Regexp.escape(raw_token)}</code>})
+    end
+
     it "carries the link, its expiry and the site it opens, in both parts" do
       [ mail.html_part, mail.text_part ].each do |part|
         body = part.decoded
         expect(body).to include("/key_update/#{raw_token}")
         expect(body).to include("expires in #{AppConfig.key_update_token_ttl_days} days")
         expect(body).to include("sender@example.com")
-        expect(body).to include(URI.parse(Rails.application.routes.url_helpers.key_update_url(
-          token: raw_token, **ActionMailer::Base.default_url_options
-        )).host)
+        expect(body).to include(Rails.application.routes.url_helpers.root_url(**ActionMailer::Base.default_url_options).chomp("/"))
         expect(body.squish).to include("will never ask you to send your passphrase by email or to anyone")
+        expect(body.squish).to include("whose address starts with")
+        expect(body.squish).to include("This is done once")
         expect(body.squish).to include("Your passphrase stays the same")
       end
     end

@@ -17,7 +17,7 @@ This link expires in <%= @expires_in_days %> days and works once.
 ---
 
 SECURITY NOTICE
-<%= @app_name %> will never ask you to send your passphrase by email or to anyone. Type it only on the page this link opens, at <%= @site_host %>. If you did not expect this email, check with <%= @sender.email %> before you continue.
+<%= @app_name %> will never ask you to send your passphrase by email or to anyone. Type it only on the page this link opens, whose address starts with <%= @site_address %>. If <%= @sender.email %> did not tell you to expect this email, check with them before you continue. This is done once: if you already updated your key and get an email like this one, do not follow it before asking them.
 
 If you cannot remember your passphrase, nothing changes if you ignore this email, but please tell <%= @sender.email %>: you need the passphrase to read their messages.
 

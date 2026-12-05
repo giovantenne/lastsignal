@@ -5,6 +5,7 @@ class RecipientMailer < ApplicationMailer
     @recipient = recipient
     @sender = recipient.user
     @invite_url = accept_invite_url(token: raw_token)
+    @site_address = site_address
     @expires_in_days = AppConfig.invite_token_ttl_days
     @app_name = AppConfig.smtp_from_name
 
@@ -20,7 +21,7 @@ class RecipientMailer < ApplicationMailer
     @recipient = recipient
     @sender = recipient.user
     @key_update_url = key_update_url(token: raw_token)
-    @site_host = URI.parse(@key_update_url).host
+    @site_address = site_address
     @expires_in_days = AppConfig.key_update_token_ttl_days
     @app_name = AppConfig.smtp_from_name
 
@@ -56,5 +57,13 @@ class RecipientMailer < ApplicationMailer
       to: @sender.email,
       subject: "#{@recipient.display_name} accepted your invite on #{@app_name}"
     )
+  end
+
+  private
+
+  # The address of this site as the pages print it for the recipient to
+  # check, e.g. "https://lastsignal.example.com".
+  def site_address
+    root_url.chomp("/")
   end
 end

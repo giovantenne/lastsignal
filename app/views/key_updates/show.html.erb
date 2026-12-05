@@ -71,8 +71,9 @@
       </svg>
       <h2 class="mt-4 section-title">Your key is updated</h2>
       <p class="mt-2 text-sm text-gray-600">
-        There is nothing else to do. Keep your passphrase safe: it is still the one you will need to read
-        the messages from <%= @sender_email %>.
+        There is nothing else to do, and you will not be asked to do this again: if another email asks
+        you to update your key, check with <%= @sender_email %> before you follow it. Keep your passphrase
+        safe: it is still the one you will need to read the messages from <%= @sender_email %>.
       </p>
     </div>
   </section>
@@ -81,7 +82,7 @@
     <h2 id="key-update-safety-heading" class="section-title">Before you type your passphrase</h2>
     <ul class="mt-2 list-disc list-inside space-y-1 text-sm text-gray-700">
       <li>Check that the address of this page starts with <strong><%= root_url(**Rails.application.config.action_mailer.default_url_options).chomp("/") %></strong>.</li>
-      <li>If you did not expect this email, ask <%= @sender_email %> before you go on.</li>
+      <li>If <%= @sender_email %> did not tell you to expect this, or you already updated your key, ask them before you go on.</li>
       <li>LastSignal never asks you to send your passphrase by email or to anyone.</li>
       <li>
         If you cannot remember your passphrase, leave this page: nothing changes. Tell <%= @sender_email %>,
@@ -209,15 +210,17 @@
       const result = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        showError(result.error || 'Your key could not be updated. Please try again.');
+        showError(result.error || 'We could not confirm that your key was updated. Reload this page to check.');
         return;
       }
 
+      passphraseInput.value = '';
       formEl.classList.add('hidden');
       successEl.classList.remove('hidden');
     } catch (error) {
       console.error('Key update error:', error);
-      showError('Something went wrong and nothing was changed. Please reload the page and try again.');
+      // Also reached when the answer to a submission that was applied is lost.
+      showError('Something went wrong. Reload this page to see whether your key was updated, and try again if it was not.');
     } finally {
       await wipe(seed, oldKeypair?.privateKey, newKeypair?.privateKey);
     }

@@ -194,6 +194,8 @@
       const result = await response.json();
 
       if (response.ok) {
+        document.getElementById('passphrase').value = '';
+        document.getElementById('passphrase-confirm').value = '';
         formEl.classList.add('hidden');
         successEl.classList.remove('hidden');
       } else {

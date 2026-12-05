@@ -154,6 +154,7 @@ module CryptoFlowHelpers
     click_on "Generate Encryption Key"
 
     expect(page).to have_text("You're all set!")
+    expect_passphrase_fields_cleared("passphrase", "passphrase-confirm")
     expect_no_csp_violations
 
     recipient.reload.recipient_key
@@ -196,7 +197,16 @@ module CryptoFlowHelpers
 
   def expect_key_updated
     expect(page).to have_text("Your key is updated")
+    expect_passphrase_fields_cleared("passphrase")
     expect_no_csp_violations
+  end
+
+  # A page that is done with the passphrase must not keep it in the form it
+  # has just hidden, where it stays readable for as long as the tab is open.
+  def expect_passphrase_fields_cleared(*ids)
+    ids.each do |id|
+      expect(page.evaluate_script("document.getElementById(#{id.to_json}).value")).to eq("")
+    end
   end
 
   # The page must stay usable for another attempt.
@@ -242,6 +252,7 @@ module CryptoFlowHelpers
       shown = all("pre").map { |pre| pre.evaluate_script("this.textContent") }
       expect(shown).to match_array(plaintexts)
     end
+    expect_passphrase_fields_cleared("passphrase")
     expect_no_csp_violations
   end
 
