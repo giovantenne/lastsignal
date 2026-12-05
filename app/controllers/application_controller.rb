@@ -53,6 +53,14 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # For actions that a rate limit counts per submitted value (the email of a
+  # login or emergency stop request). The limit reads the value the way a
+  # form sends it; Rails would also take it from a JSON body, which the limit
+  # does not see, so anything but a form submission is refused.
+  def require_form_submission
+    head :unsupported_media_type unless request.form_data?
+  end
+
   def prevent_authenticated_page_caching
     return unless request.format.html?
     return unless logged_in?

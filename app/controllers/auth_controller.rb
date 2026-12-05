@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 class AuthController < ApplicationController
+  before_action :require_form_submission, only: :create
   before_action :redirect_if_authenticated, only: [ :new, :create, :verify ]
   after_action :prevent_magic_link_caching, only: :verify
 

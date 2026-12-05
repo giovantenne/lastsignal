@@ -118,6 +118,27 @@ RSpec.describe "Rate limiting", type: :request do
       expect(response).to have_http_status(:too_many_requests)
     end
 
+    # The per-email limits read the address from the form body. Rails would
+    # also accept it as JSON, where the limit cannot see it.
+    it "refuses a magic link request that is not a form submission" do
+      user = create(:user)
+
+      expect {
+        8.times do |n|
+          post "/auth/magic_link", params: { email: user.email }, as: :json, env: { "REMOTE_ADDR" => "192.0.2.#{n}" }
+          expect(response).to have_http_status(:unsupported_media_type)
+        end
+      }.not_to have_enqueued_mail
+    end
+
+    it "refuses an emergency stop attempt that is not a form submission" do
+      user = create(:user)
+
+      post "/emergency", params: { email: user.email, recovery_code: "WRONG-CODE-0000-0000" }, as: :json
+
+      expect(response).to have_http_status(:unsupported_media_type)
+    end
+
     it "limits keep-alives per token, however the path is spelled" do
       raw_token = create(:user).generate_external_checkin_token!
       headers = { "Authorization" => "Bearer #{raw_token}" }
