@@ -75,8 +75,8 @@ The container entrypoint (`bin/docker-entrypoint`) runs `bin/rails db:prepare` e
 
 Version 1.2 seals message keys with a hybrid key (X25519 + ML-KEM-768) instead of X25519 alone. Nothing needs to be run by hand, but:
 
-- **Back up the storage volume first** ([Storage Backups](#storage-backups)). Once a recipient has registered a new key, an older release cannot open or edit their messages, so going back means restoring that backup or returning to 1.2.
-- **Existing recipients keep their old key until they update it.** After the update, the dashboard lists them: warn each one, then use "Ask to update key" on the recipients page. They need the passphrase they already have; it does not change.
+- **Back up the storage volume first** ([Storage Backups](#storage-backups)). Once a recipient has registered a new key (a new recipient accepting an invite is enough), an older release cannot open or edit their messages, so going back means restoring that backup or returning to 1.2. If your image tag is `latest` and something pulls it for you, pin `1.2` instead, so that an upgrade never happens without a backup.
+- **Existing recipients keep their old key until they update it.** After the update, the dashboard lists them. Warn each one before you use "Ask to update key" on the recipients page: tell them the address of your LastSignal site, that the email leads to a page there which asks for their passphrase, and that it happens once. Earlier emails told them LastSignal never asks for the passphrase by email, and a phishing email can imitate this one. They need the passphrase they already have; it does not change.
 - **Backups taken before a recipient updated still contain their old envelopes.** Delete the ones you no longer need once your recipients have updated.
 
 Details are in [Encryption format](encryption.md).
