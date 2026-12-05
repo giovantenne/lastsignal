@@ -1,6 +1,8 @@
 <%# An accepted recipient whose key is of an older version (recipient.needs_key_update?). %>
-<p class="mt-1 text-xs text-gray-600">
-  Uses an older encryption key, which only they can update with their passphrase.
+<p class="mt-2 text-xs text-gray-600">
+  <% unless local_assigns[:explained] %>
+    Uses an older encryption key, which only they can update with their passphrase.
+  <% end %>
   Before you ask them, tell them to expect an email from LastSignal asking for their passphrase:
   unannounced, it would look like phishing.
 </p>

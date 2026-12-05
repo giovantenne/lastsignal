@@ -22,9 +22,9 @@
       <ul class="divide-y divide-gray-200">
         <% @recipients.each do |recipient| %>
           <li class="p-4 hover:bg-gray-50">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex-1 min-w-0">
-                <div class="flex items-center space-x-3">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <p class="text-sm font-medium text-gray-900 truncate">
                     <%= recipient.display_name %>
                   </p>
@@ -42,9 +42,6 @@
                   <% end %>
                 </div>
                 <p class="mt-1 text-sm text-gray-500 truncate"><%= recipient.email %></p>
-                <% if recipient.needs_key_update? %>
-                  <%= render "key_update_note", recipient: recipient %>
-                <% end %>
                 <% if recipient.invited? && recipient.invite_expires_at %>
                   <p class="mt-1 text-xs text-gray-400">
                     Invite expires: <%= recipient.invite_expires_at.strftime("%B %d, %Y") %>
@@ -72,6 +69,9 @@
                     class: "text-sm text-red-600 hover:text-red-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
               </div>
             </div>
+            <% if recipient.needs_key_update? %>
+              <%= render "key_update_note", recipient: recipient %>
+            <% end %>
           </li>
         <% end %>
       </ul>
