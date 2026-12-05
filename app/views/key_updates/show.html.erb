@@ -80,7 +80,7 @@
   <section class="notice border-yellow-200 bg-yellow-50" aria-labelledby="key-update-safety-heading">
     <h2 id="key-update-safety-heading" class="section-title">Before you type your passphrase</h2>
     <ul class="mt-2 list-disc list-inside space-y-1 text-sm text-gray-700">
-      <li>Check that the address of this page starts with <strong><%= request.base_url %></strong>.</li>
+      <li>Check that the address of this page starts with <strong><%= root_url(**Rails.application.config.action_mailer.default_url_options).chomp("/") %></strong>.</li>
       <li>If you did not expect this email, ask <%= @sender_email %> before you go on.</li>
       <li>LastSignal never asks you to send your passphrase by email or to anyone.</li>
       <li>

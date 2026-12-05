@@ -143,6 +143,19 @@ RSpec.describe "Key updates", type: :request do
       expect(response.body).to include(author.email)
     end
 
+    # The address to check is the one the email links to, not whatever Host
+    # the request came with.
+    it "shows the configured address of this instance, not the request's" do
+      allow(Rails.application.config.action_mailer).to receive(:default_url_options)
+        .and_return(host: "lastsignal.example.org", protocol: "https")
+
+      get key_update_path(token: raw_token), headers: { "Host" => "phish.example.net" }
+
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("starts with <strong>https://lastsignal.example.org</strong>")
+      expect(response.body).not_to include("phish.example.net")
+    end
+
     it "redirects for an unknown token" do
       get key_update_path(token: "invalid")
 
@@ -773,6 +786,10 @@ RSpec.describe "Key updates", type: :request do
       save_message(envelope_algo: "crypto_box_seal", envelope_version: 1, bytes: 80)
 
       expect(response).to have_http_status(:unprocessable_content)
+      expect(error).to start_with(
+        "The encryption key of #{recipient.name} changed after this page was opened, so the message was not saved. " \
+        "Copy your text, reload the page and save again."
+      )
       expect(error).to include("Envelope version must match the recipient's key version (2)")
       expect(stored_state(recipient)[:envelopes]).to eq(before[:envelopes])
     end

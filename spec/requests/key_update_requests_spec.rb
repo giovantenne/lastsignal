@@ -131,7 +131,7 @@ RSpec.describe "Asking recipients to update their key", type: :request do
 
       rows = document.css("ul.divide-y > li").index_by { |li| li.at_css("p").text.strip }
       expect(rows.fetch("Olga Old").text).to include("Older key")
-      expect(rows.fetch("Olga Old").text.squish).to include("tell them to expect an email from LastSignal asking for their passphrase")
+      expect(rows.fetch("Olga Old").text.squish).to include("tell them to expect an email from LastSignal with a link to a page that asks for their passphrase")
       expect(rows.fetch("Nina New").text).not_to include("Older key")
       expect(rows.fetch("Ivo Invited").text).not_to include("Older key")
 

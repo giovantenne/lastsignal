@@ -268,6 +268,12 @@ export async function openEnvelope(stored, seed) {
 // step fails, so a caller that stops at the first error never sends an
 // envelope that does not open. Returns the fields stored on the
 // message_recipients row.
+//
+// The re-open check shows that the new envelope opens with the version 2
+// keypair in hand and gives back the same message key. It does not show
+// that this keypair is the one the passphrase derives: the browser specs
+// cover that, by decrypting delivered messages with the passphrase after
+// the update.
 export async function rewrapEnvelopeV1ToV2(stored, v1Keypair, v2Keypair) {
   await sodium.ready;
   if (stored.envelope_version !== 1 || stored.envelope_algo !== ENVELOPE_ALGOS[1]) {

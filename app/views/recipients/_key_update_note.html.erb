@@ -3,8 +3,8 @@
   <% unless local_assigns[:explained] %>
     Uses an older encryption key, which only they can update with their passphrase.
   <% end %>
-  Before you ask them, tell them to expect an email from LastSignal asking for their passphrase:
-  unannounced, it would look like phishing.
+  Before you ask them, tell them to expect an email from LastSignal with a link to a page that asks
+  for their passphrase: unannounced, it would look like phishing.
 </p>
 <% if recipient.key_update_sent_at %>
   <p class="mt-1 text-xs text-gray-500">

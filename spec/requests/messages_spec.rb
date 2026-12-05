@@ -161,6 +161,16 @@ RSpec.describe "Messages", type: :request do
         end
       end
 
+      it "tells the author what to do only when the envelope does not match the recipient's key" do
+        post_envelopes(v1_envelope.merge(envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2,
+                                         encrypted_msg_key_b64u: b64u(1192)))
+        expect(JSON.parse(response.body)["error"]).to include("Copy your text, reload the page and save again.")
+
+        post_envelopes(v2_envelope.merge(encrypted_msg_key_b64u: b64u(1191)))
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)["error"]).not_to include("reload the page")
+      end
+
       it "refuses an envelope of the wrong length" do
         [
           v2_envelope.merge(encrypted_msg_key_b64u: b64u(1191)),
