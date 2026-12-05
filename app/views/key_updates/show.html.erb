@@ -189,7 +189,7 @@
         });
       }
 
-      const proof = await proveKeyPossessionV1(oldKeypair, data.challenge_b64u, newKeypair.publicKey);
+      const proof = await proveKeyPossessionV1(oldKeypair, data.challenge_b64u, newKeypair.publicKey, envelopes);
 
       setStatus('Saving your new key...');
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;

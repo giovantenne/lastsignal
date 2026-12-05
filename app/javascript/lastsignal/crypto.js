@@ -35,16 +35,26 @@
 //                   message key sealed again in a version 2 envelope.
 //                   The page also proves to the server that it holds the
 //                   version 1 private key, so the link alone cannot replace
-//                   a recipient's key:
-//                     proof = SHA-256("lastsignal:key-update-proof:v1"
+//                   a recipient's key, and binds the proof to exactly what
+//                   it submits, so a captured request cannot be replayed
+//                   with other envelopes:
+//                     proof = SHA-256("lastsignal:key-update-proof:v2"
 //                                     || challenge (32) || v1 pk (32)
-//                                     || v2 pk (1216)
+//                                     || v2 pk (1216) || envelopes (32)
 //                                     || X25519(v1 sk, challenge))
-//                   where challenge is an X25519 public key the server
-//                   derives from the link and keeps the private half of
-//                   (app/models/key_update_proof.rb). The server can compute
-//                   the same shared secret from the stored version 1 public
-//                   key, so it learns nothing it could not compute before.
+//                     envelopes = SHA-256(count (8)
+//                                         || for each envelope, by
+//                                            ascending id: id (8)
+//                                            || previous envelope (80)
+//                                            || new envelope (1192))
+//                   Integers are unsigned big-endian and envelopes are the
+//                   decoded bytes, so every field has a fixed width; any
+//                   other size makes the proof invalid. challenge is an
+//                   X25519 public key the server derives from the link and
+//                   keeps the private half of (app/models/key_update_proof.rb).
+//                   The server can compute the same shared secret from the
+//                   stored version 1 public key, so it learns nothing it
+//                   could not compute before.
 //
 // Version 2 uses the X-Wing functions by name rather than the generic
 // crypto_kem_* ones, which are X-Wing today: the stored format must not follow
@@ -287,27 +297,58 @@ export async function rewrapEnvelopeV1ToV2(stored, v1Keypair, v2Keypair) {
   }
 }
 
-const KEY_UPDATE_PROOF_CONTEXT = "lastsignal:key-update-proof:v1";
+const KEY_UPDATE_PROOF_CONTEXT = "lastsignal:key-update-proof:v2";
+const V1_ENVELOPE_BYTES = 80; // crypto_box_SEALBYTES (48) + 32-byte message key
+
+function concatBytes(parts) {
+  const bytes = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    bytes.set(part, offset);
+    offset += part.length;
+  }
+  return bytes;
+}
+
+function uint64BigEndian(value) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`Not an unsigned integer: ${value}`);
+  const bytes = new Uint8Array(8);
+  new DataView(bytes.buffer).setBigUint64(0, BigInt(value));
+  return bytes;
+}
+
+// SHA-256 over the envelopes the page submits ({ id,
+// previous_encrypted_msg_key_b64u, encrypted_msg_key_b64u }), in the
+// canonical form described under "Key update" above.
+async function keyUpdateEnvelopesDigest(envelopes) {
+  const sorted = [...envelopes].sort((a, b) => a.id - b.id);
+  const parts = [uint64BigEndian(sorted.length)];
+  for (const envelope of sorted) {
+    const previous = await fromBase64Url(envelope.previous_encrypted_msg_key_b64u);
+    const current = await fromBase64Url(envelope.encrypted_msg_key_b64u);
+    if (previous.length !== V1_ENVELOPE_BYTES || current.length !== V2_ENVELOPE_BYTES) {
+      throw new Error("Unexpected envelope length");
+    }
+    parts.push(uint64BigEndian(envelope.id), previous, current);
+  }
+  return sodium.crypto_hash_sha256(concatBytes(parts));
+}
 
 // Proof that this browser holds the version 1 private key, bound to the
-// server's challenge and to the version 2 public key it registers (see
-// "Key update" above). Returns it base64url.
-export async function proveKeyPossessionV1(v1Keypair, challengeB64u, v2PublicKey) {
+// server's challenge, to the version 2 public key it registers and to the
+// envelopes it submits (see "Key update" above). Returns it base64url.
+export async function proveKeyPossessionV1(v1Keypair, challengeB64u, v2PublicKey, envelopes) {
   await sodium.ready;
   if (v1Keypair.keyVersion !== 1) throw new Error("Not a version 1 keypair");
 
   const challenge = await fromBase64Url(challengeB64u);
+  const envelopesDigest = await keyUpdateEnvelopesDigest(envelopes);
   // Throws on a challenge that gives an all-zero secret (a low-order point).
   const shared = sodium.crypto_scalarmult(v1Keypair.privateKey, challenge);
-  const context = sodium.from_string(KEY_UPDATE_PROOF_CONTEXT);
-  const parts = [context, challenge, v1Keypair.publicKey, v2PublicKey, shared];
-  const transcript = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+  const transcript = concatBytes([
+    sodium.from_string(KEY_UPDATE_PROOF_CONTEXT), challenge, v1Keypair.publicKey, v2PublicKey, envelopesDigest, shared
+  ]);
   try {
-    let offset = 0;
-    for (const part of parts) {
-      transcript.set(part, offset);
-      offset += part.length;
-    }
     return await toBase64Url(sodium.crypto_hash_sha256(transcript));
   } finally {
     sodium.memzero(shared);

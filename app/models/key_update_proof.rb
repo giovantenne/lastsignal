@@ -1,20 +1,36 @@
 # frozen_string_literal: true
 
 # Proof, from the recipient's browser, that it holds the private half of the
-# version 1 key it is replacing (app/javascript/lastsignal/crypto.js, "Key
-# update"). Without it, whoever got hold of a key update link could swap the
-# recipient's key and envelopes for their own and make every stored message
-# unreadable to the recipient.
+# version 1 key it is replacing, bound to exactly what it submits
+# (app/javascript/lastsignal/crypto.js, "Key update"). Without it, whoever
+# got hold of a key update link could swap the recipient's key and
+# envelopes for their own and make every stored message unreadable to the
+# recipient; without the binding, whoever captured one refused request
+# (body and link) could replay its proof with other envelopes.
 #
 # The server cannot check a passphrase, but it has the recipient's X25519
 # public key. Each link gets an X25519 challenge key derived from a server
 # secret and the link's digest; the browser sends a hash of the shared
-# secret between its private key and the challenge, which the server can
-# compute from the stored public key and the challenge's private key. The
-# server learns nothing it could not compute before.
+# secret between its private key and the challenge, the new public key and
+# a digest of the envelopes, which the server can recompute from the stored
+# public key and the challenge's private key. The server learns nothing it
+# could not compute before.
+#
+#   proof     = SHA-256(CONTEXT || challenge (32) || v1 pk (32) || v2 pk
+#                       || envelopes (32) || X25519(challenge sk, v1 pk))
+#   envelopes = SHA-256(count (8) || for each, by ascending id:
+#                       id (8) || previous envelope (80) || new envelope (1192))
+#
+# Integers are unsigned big-endian, envelopes are decoded bytes. The context
+# names the transcript's version: a proof made for another layout cannot
+# verify.
 module KeyUpdateProof
-  CONTEXT = "lastsignal:key-update-proof:v1"
+  CONTEXT = "lastsignal:key-update-proof:v2"
   X25519_BYTES = 32
+  PROOF_BYTES = 32
+  PREVIOUS_ENVELOPE_BYTES = MessageRecipient::ENVELOPE_FORMATS.fetch(1).fetch(:bytes)
+  NEW_ENVELOPE_BYTES = MessageRecipient::ENVELOPE_FORMATS.fetch(2).fetch(:bytes)
+  MAX_ID = 2**64 - 1
 
   module_function
 
@@ -23,23 +39,44 @@ module KeyUpdateProof
     Base64.urlsafe_encode64(challenge_key(token_digest).raw_public_key, padding: false)
   end
 
-  def valid?(token_digest:, old_public_key_b64u:, new_public_key_b64u:, proof_b64u:)
+  # envelopes: [{ id:, previous_encrypted_msg_key_b64u:, encrypted_msg_key_b64u: }]
+  # as submitted. Anything malformed makes the proof invalid.
+  def valid?(token_digest:, old_public_key_b64u:, new_public_key_b64u:, envelopes:, proof_b64u:)
     old_public_key = decode(old_public_key_b64u)
     new_public_key = decode(new_public_key_b64u)
     proof = decode(proof_b64u)
-    return false if token_digest.blank? || old_public_key.nil? || new_public_key.nil? || proof.nil?
-    return false unless old_public_key.bytesize == X25519_BYTES && proof.bytesize == 32
+    envelopes_digest = envelopes_digest(envelopes)
+    return false if token_digest.blank? || [ old_public_key, new_public_key, proof, envelopes_digest ].any?(&:nil?)
+    return false unless old_public_key.bytesize == X25519_BYTES && proof.bytesize == PROOF_BYTES
 
     challenge = challenge_key(token_digest)
     shared = challenge.derive(OpenSSL::PKey.new_raw_public_key("X25519", old_public_key))
     expected = OpenSSL::Digest::SHA256.digest(
-      CONTEXT.b + challenge.raw_public_key + old_public_key + new_public_key + shared
+      CONTEXT.b + challenge.raw_public_key + old_public_key + new_public_key + envelopes_digest + shared
     )
 
     ActiveSupport::SecurityUtils.secure_compare(expected, proof)
   rescue OpenSSL::PKey::PKeyError
     # A stored public key that gives an all-zero shared secret.
     false
+  end
+
+  # Returns nil unless every envelope has an id in range and both envelopes
+  # decode to their format's size.
+  def envelopes_digest(envelopes)
+    return nil unless envelopes.is_a?(Array)
+
+    parts = envelopes.sort_by { |envelope| envelope[:id].is_a?(Integer) ? envelope[:id] : -1 }.map do |envelope|
+      id = envelope[:id]
+      previous = decode(envelope[:previous_encrypted_msg_key_b64u])
+      current = decode(envelope[:encrypted_msg_key_b64u])
+      return nil unless id.is_a?(Integer) && id.between?(0, MAX_ID)
+      return nil unless previous&.bytesize == PREVIOUS_ENVELOPE_BYTES && current&.bytesize == NEW_ENVELOPE_BYTES
+
+      [ id ].pack("Q>") + previous + current
+    end
+
+    OpenSSL::Digest::SHA256.digest([ envelopes.size ].pack("Q>") + parts.join.b)
   end
 
   def challenge_key(token_digest)

@@ -33,14 +33,28 @@ RSpec.describe "Key updates", type: :request do
   let(:new_public_key_b64u) { random_b64u(1216) }
 
   # What the page computes with the recipient's version 1 private key.
-  def proof_for(new_public_key_b64u, private_key: old_private_key, token_digest: recipient.reload.key_update_token_digest)
+  # The digest of the submitted envelopes the proof covers, written out from
+  # the layout documented in crypto.js rather than taken from KeyUpdateProof.
+  def envelopes_digest_for(envelopes)
+    entries = envelopes.sort_by { |envelope| envelope[:id] }.map do |envelope|
+      [ envelope[:id] ].pack("Q>") +
+        Base64.urlsafe_decode64(envelope[:previous_encrypted_msg_key_b64u]) +
+        Base64.urlsafe_decode64(envelope[:encrypted_msg_key_b64u])
+    end
+    OpenSSL::Digest::SHA256.digest([ envelopes.size ].pack("Q>") + entries.join.b)
+  end
+
+  # What the page computes with the recipient's version 1 private key.
+  def proof_for(new_public_key_b64u, envelopes, private_key: old_private_key,
+                token_digest: recipient.reload.key_update_token_digest)
     challenge = Base64.urlsafe_decode64(KeyUpdateProof.challenge_b64u(token_digest))
     shared = private_key.derive(OpenSSL::PKey.new_raw_public_key("X25519", challenge))
     b64u(OpenSSL::Digest::SHA256.digest(
-      KeyUpdateProof::CONTEXT.b + challenge + private_key.raw_public_key + Base64.urlsafe_decode64(new_public_key_b64u) + shared
+      "lastsignal:key-update-proof:v2".b + challenge + private_key.raw_public_key +
+        Base64.urlsafe_decode64(new_public_key_b64u) + envelopes_digest_for(envelopes) + shared
     ))
-  rescue ArgumentError
-    random_b64u(32) # no proof can name a key that does not decode
+  rescue ArgumentError, TypeError, NoMethodError
+    random_b64u(32) # no proof can name a key or an envelope that does not decode
   end
 
   # One re-wrapped envelope for each row given, as the page sends them.
@@ -56,19 +70,29 @@ RSpec.describe "Key updates", type: :request do
     end
   end
 
-  def submit(token: raw_token, **overrides)
-    params = {
-      public_key_b64u: new_public_key_b64u,
+  # The request the page sends, with a valid proof for whatever key and
+  # envelopes it carries unless one is given.
+  def submission(**overrides)
+    envelopes = overrides.fetch(:envelopes) { rewrapped }
+    public_key_b64u = overrides.fetch(:public_key_b64u, new_public_key_b64u)
+    {
+      public_key_b64u: public_key_b64u,
       key_version: 2,
-      proof_b64u: proof_for(overrides.fetch(:public_key_b64u, new_public_key_b64u)),
-      envelopes: rewrapped
+      proof_b64u: proof_for(public_key_b64u, envelopes),
+      envelopes: envelopes
     }.merge(overrides)
+  end
 
-    post key_update_path(token: token), params: params, as: :json
+  def submit(token: raw_token, **overrides)
+    post key_update_path(token: token), params: submission(**overrides), as: :json
   end
 
   def error
     JSON.parse(response.body)["error"]
+  end
+
+  def refusal_reasons
+    AuditLog.for_action("recipient_key_update_refused").order(:id).map { |log| log.metadata["reason"] }
   end
 
   def stored_state(recipient)
@@ -316,21 +340,90 @@ RSpec.describe "Key updates", type: :request do
         someone_else = OpenSSL::PKey.generate_key("X25519")
         other_link_digest = Digest::SHA256.hexdigest("another link")
 
+        envelopes = rewrapped
+
         expect_unchanged do
           [
             nil,
             random_b64u(32),
-            proof_for(new_public_key_b64u, private_key: someone_else),
-            proof_for(new_public_key_b64u, token_digest: other_link_digest),
+            proof_for(new_public_key_b64u, envelopes, private_key: someone_else),
+            proof_for(new_public_key_b64u, envelopes, token_digest: other_link_digest),
             # A proof made for another new key cannot carry this one.
-            proof_for(random_b64u(1216))
+            proof_for(random_b64u(1216), envelopes)
           ].each do |proof|
-            submit(proof_b64u: proof)
+            submit(envelopes: envelopes, proof_b64u: proof)
             expect(response).to have_http_status(:unprocessable_content)
           end
         end
-        expect(AuditLog.for_action("recipient_key_update_refused").map { |log| log.metadata["reason"] })
-          .to include("proof_invalid")
+        # nil is malformed and refused before the proof is checked.
+        expect(refusal_reasons).to eq([ "proof_invalid" ] * 4)
+      end
+
+      it "refuses a proof in the layout before the envelopes were bound into it" do
+        envelopes = rewrapped
+        challenge = Base64.urlsafe_decode64(KeyUpdateProof.challenge_b64u(recipient.reload.key_update_token_digest))
+        shared = old_private_key.derive(OpenSSL::PKey.new_raw_public_key("X25519", challenge))
+        old_layout = b64u(OpenSSL::Digest::SHA256.digest(
+          "lastsignal:key-update-proof:v1".b + challenge + old_private_key.raw_public_key +
+            Base64.urlsafe_decode64(new_public_key_b64u) + shared
+        ))
+
+        expect_unchanged { submit(envelopes: envelopes, proof_b64u: old_layout) }
+        expect(refusal_reasons).to eq([ "proof_invalid" ])
+      end
+    end
+
+    # The proof covers the envelopes: a captured request (a refused one,
+    # say, recorded by a proxy) cannot carry other envelopes.
+    describe "a captured submission replayed with other envelopes" do
+      let(:captured) { submission }
+
+      def replay(envelopes)
+        post key_update_path(token: raw_token), params: captured.merge(envelopes: envelopes), as: :json
+      end
+
+      it "is refused with other new bytes in one envelope" do
+        tampered = captured[:envelopes].map(&:dup)
+        tampered[1][:encrypted_msg_key_b64u] = random_b64u(1192)
+
+        expect_unchanged { replay(tampered) }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(refusal_reasons).to eq([ "proof_invalid" ])
+      end
+
+      it "is refused with another previous envelope" do
+        tampered = captured[:envelopes].map(&:dup)
+        tampered[0][:previous_encrypted_msg_key_b64u] = random_b64u(80)
+
+        expect_unchanged { replay(tampered) }
+        expect(refusal_reasons).to eq([ "proof_invalid" ])
+      end
+
+      it "is refused with another set of ids" do
+        envelopes = captured[:envelopes]
+        extra = create(:message_recipient, recipient: recipient, message: create(:message, user: author))
+
+        expect_unchanged do
+          replay(envelopes.first(1))
+          replay(envelopes + rewrapped([ extra ]))
+        end
+        expect(refusal_reasons).to eq([ "proof_invalid" ] * 2)
+      end
+
+      it "is refused with an envelope that does not decode" do
+        tampered = captured[:envelopes].map(&:dup)
+        tampered[0][:encrypted_msg_key_b64u] = "not base64!"
+
+        expect_unchanged { replay(tampered) }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(refusal_reasons).to eq([ "proof_invalid" ])
+      end
+
+      it "is accepted with the same envelopes in another order" do
+        replay(captured[:envelopes].reverse)
+
+        expect(response).to have_http_status(:ok)
+        expect(recipient.reload.recipient_key.key_version).to eq(2)
       end
     end
 
@@ -500,7 +593,7 @@ RSpec.describe "Key updates", type: :request do
         before_the_update do
           Recipient.find(recipient.id).apply_key_update!(
             raw_token: raw_token, public_key_b64u: first_key, key_version: 2,
-            proof_b64u: proof_for(first_key), envelopes: []
+            proof_b64u: proof_for(first_key, []), envelopes: []
           )
         end
 
@@ -516,7 +609,7 @@ RSpec.describe "Key updates", type: :request do
         before_the_update do
           Recipient.find(recipient.id).apply_key_update!(
             raw_token: raw_token, public_key_b64u: first_key, key_version: 2,
-            proof_b64u: proof_for(first_key), envelopes: first_envelopes
+            proof_b64u: proof_for(first_key, first_envelopes), envelopes: first_envelopes
           )
         end
 

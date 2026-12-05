@@ -172,6 +172,7 @@ class Recipient < ApplicationRecord
         token_digest: key_update_token_digest,
         old_public_key_b64u: key.public_key_b64u,
         new_public_key_b64u: public_key_b64u,
+        envelopes: envelopes,
         proof_b64u: proof_b64u
       )
       raise KeyUpdateRefused.new(:proof_invalid) unless proven
