@@ -32,13 +32,73 @@
     @apply text-sm font-medium text-gray-600;
   }
 
-  /* Text link. Underlined so it does not rely on colour alone. */
+  /* Text link. Underlined so it does not rely on colour alone. Also for a
+     button that acts on one row of a list ("Resend Invite"), which fades
+     when disabled. "link-danger" is the same for an action that removes
+     something. */
+  .link,
+  .link-danger {
+    @apply cursor-pointer rounded-sm text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
   .link {
-    @apply rounded-sm text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700;
+    @apply text-blue-700 hover:text-blue-800 focus-visible:outline-blue-700;
+  }
+
+  .link-danger {
+    @apply text-red-700 hover:text-red-800 focus-visible:outline-red-700;
   }
 
   /* Pill that shows a state, e.g. the account status. */
   .badge {
     @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+
+  /* Buttons, on a button or on a link that looks like one. "btn-primary" is
+     the main action of a page or form, "btn-secondary" any other one,
+     "btn-danger" one that removes something. */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    @apply inline-flex cursor-pointer items-center justify-center rounded-md border px-4 py-2 text-center text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply border-transparent bg-blue-600 text-white shadow-sm hover:bg-blue-700 focus-visible:outline-blue-700;
+  }
+
+  .btn-secondary {
+    @apply border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus-visible:outline-blue-700;
+  }
+
+  .btn-danger {
+    @apply border-red-300 bg-white text-red-700 hover:bg-red-50 focus-visible:outline-red-700;
+  }
+
+  /* Label above a form field. */
+  .form-label {
+    @apply block text-sm font-medium text-gray-700;
+  }
+
+  /* Text input, textarea or select. Tailwind's reset leaves these with no
+     border width and no padding, so they need both to look like fields. Full
+     width unless the call site sets one: "form-field w-32". */
+  .form-field {
+    @apply block w-full rounded-md border border-gray-400 bg-white px-3 py-2 text-base text-gray-900 shadow-sm placeholder:text-gray-500 focus:border-blue-600 focus:outline-2 focus:-outline-offset-1 focus:outline-blue-600 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 sm:text-sm;
+  }
+
+  /* Rails wraps a field that failed validation in "field_with_errors". */
+  .field_with_errors .form-field {
+    @apply border-red-600;
+  }
+
+  /* Checkbox. */
+  .form-check {
+    @apply h-4 w-4 shrink-0 cursor-pointer accent-blue-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed;
+  }
+
+  /* Small print under a form field. */
+  .form-help {
+    @apply text-xs text-gray-600;
   }
 }

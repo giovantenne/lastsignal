@@ -1,72 +1,70 @@
 <% content_for(:title) { "Recipients - LastSignal" } %>
 
 <div class="max-w-4xl mx-auto">
-  <div class="flex items-center justify-between mb-8">
+  <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
     <h1 class="text-2xl font-bold text-gray-900">Recipients</h1>
-    <%= link_to "Add Recipient", new_recipient_path, class: "inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700" %>
+    <%= link_to "Add Recipient", new_recipient_path, class: "btn-primary" %>
   </div>
 
   <% if @recipients.empty? %>
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
-      <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <div class="card card-pad text-center">
+      <svg class="mx-auto h-12 w-12 text-gray-400" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
       </svg>
-      <h3 class="mt-4 text-lg font-medium text-gray-900">No recipients yet</h3>
-      <p class="mt-2 text-sm text-gray-500">
+      <h2 class="section-title mt-4">No recipients yet</h2>
+      <p class="mt-2 text-sm text-gray-600">
         Add recipients who will receive your messages if you stop checking in.
       </p>
-      <%= link_to "Add your first recipient", new_recipient_path, class: "mt-4 inline-flex items-center text-sm text-blue-600 hover:text-blue-800" %>
+      <p class="mt-4">
+        <%= link_to "Add your first recipient", new_recipient_path, class: "link" %>
+      </p>
     </div>
   <% else %>
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+    <div class="card overflow-hidden">
       <ul class="divide-y divide-gray-200">
         <% @recipients.each do |recipient| %>
-          <li class="p-4 hover:bg-gray-50">
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex-1 min-w-0">
+          <li class="p-4 sm:px-6">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+              <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <p class="text-sm font-medium text-gray-900 truncate">
+                  <p class="min-w-0 text-sm font-semibold text-gray-900 wrap-anywhere">
                     <%= recipient.display_name %>
                   </p>
                   <% if recipient.accepted? %>
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                      Accepted
-                    </span>
+                    <span class="badge bg-green-100 text-green-800">Accepted</span>
                   <% else %>
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                      Pending
-                    </span>
+                    <span class="badge bg-yellow-100 text-yellow-800">Pending</span>
                   <% end %>
                   <% if recipient.needs_key_update? %>
                     <span class="badge bg-orange-100 text-orange-800">Older key</span>
                   <% end %>
                 </div>
-                <p class="mt-1 text-sm text-gray-500 truncate"><%= recipient.email %></p>
+                <p class="mt-1 text-sm text-gray-600 wrap-anywhere"><%= recipient.email %></p>
                 <% if recipient.invited? && recipient.invite_expires_at %>
-                  <p class="mt-1 text-xs text-gray-400">
+                  <p class="mt-1 text-xs text-gray-600">
                     Invite expires: <%= recipient.invite_expires_at.strftime("%B %d, %Y") %>
                     <% if recipient.invite_expires_at < Time.current %>
-                      <span class="text-red-500">(expired)</span>
+                      <span class="font-medium text-red-700">(expired)</span>
                     <% end %>
                   </p>
                 <% end %>
               </div>
-              <div class="flex items-center space-x-2">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0 sm:justify-end">
                 <% if recipient.invited? %>
                   <%= button_to "Resend Invite", resend_invite_recipient_path(recipient),
                       method: :post,
                       disabled: current_user.delivered?,
-                      class: "text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
+                      class: "link" %>
                 <% end %>
                 <% if recipient.needs_key_update? %>
                   <%= render "key_update_button", recipient: recipient %>
                 <% end %>
-                <%= link_to "Edit", edit_recipient_path(recipient), class: "text-sm text-gray-600 hover:text-gray-800" %>
+                <%= link_to "Edit", edit_recipient_path(recipient), class: "link" %>
                 <%= button_to "Remove", recipient_path(recipient),
                     method: :delete,
                     disabled: current_user.delivered?,
                     data: { turbo_confirm: "Remove #{recipient.display_name}? They will no longer receive your messages." },
-                    class: "text-sm text-red-600 hover:text-red-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
+                    class: "link-danger" %>
               </div>
             </div>
             <% if recipient.needs_key_update? %>
@@ -78,14 +76,13 @@
     </div>
   <% end %>
 
-  <!-- Info Box -->
-  <div class="mt-8 bg-blue-50 border border-blue-200 rounded-lg p-4">
-    <h3 class="text-sm font-medium text-blue-800">How recipients work</h3>
-    <ul class="mt-2 text-sm text-blue-700 list-disc list-inside space-y-1">
+  <section class="notice mt-6 border-gray-200 bg-gray-100/60" aria-labelledby="how-recipients-heading">
+    <h2 id="how-recipients-heading" class="text-sm font-semibold text-gray-900">How recipients work</h2>
+    <ul class="mt-2 max-w-2xl list-disc space-y-1 pl-5 text-sm leading-6 text-gray-600">
       <li>Recipients receive an invite email with a secure link</li>
       <li>They create a passphrase to generate their encryption key</li>
       <li>Only they can decrypt messages using their passphrase</li>
       <li>You can assign recipients to specific messages</li>
     </ul>
-  </div>
+  </section>
 </div>
