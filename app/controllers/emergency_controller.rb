@@ -5,6 +5,7 @@ class EmergencyController < ApplicationController
   # This controller uses the public layout by default
 
   layout "public"
+  before_action :require_form_submission, only: :confirm
   after_action :prevent_emergency_caching
 
   # GET /emergency

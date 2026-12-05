@@ -44,11 +44,11 @@ Caddy automatically provisions Let's Encrypt certificates.
 
 ## Logs and access links
 
-Every link LastSignal sends by email (login, check-in, invite, delivery, trusted contact) carries a secret token in its URL path. The app keeps those tokens out of its own logs: request lines show `[FILTERED]` in their place, mail jobs are logged without their arguments, and the built-in proxy's request log is off.
+Every link LastSignal sends by email (login, check-in, invite, key update, delivery, trusted contact) carries a secret token in its URL path. The app keeps those tokens out of its own logs: request lines show `[FILTERED]` in their place, also when the link is opened with repeated slashes; a request for such a link that the app refuses (another HTTP method, extra path segments, characters that do not decode) is logged as an error without its message, which would quote the path; mail jobs are logged without their arguments; and the built-in proxy's request log is off.
 
 Two things remain yours to watch:
 
-- **Your reverse proxy.** nginx, Caddy, Traefik and kamal-proxy can all log full request paths. If you ship or share their access logs, redact the path or turn access logging off for the app.
+- **Your reverse proxy.** nginx, Caddy, Traefik and kamal-proxy can all log full request paths, so their access logs hold the token of every link that is opened. If you ship or share those logs, redact the path or turn access logging off for the app. The `Referer` field of the same logs does not need it: the app answers every request under these links with `Referrer-Policy: strict-origin`, so what such a page goes on to request (stylesheets, scripts, the form it submits) names only your site's address there, not the link.
 - **`RAILS_LOG_LEVEL=debug`.** At debug level Rails logs every email it sends, links included. Use it only while troubleshooting, and don't paste those logs in a public issue.
 
 Set `LOG_REQUESTS=true` in the container environment if you want the built-in proxy's request log back.

@@ -38,6 +38,42 @@ RSpec.describe Recipient, type: :model do
     end
   end
 
+  # However the address is changed, the links sent to the old one go with it.
+  describe "changing the email" do
+    it "forgets the invite link" do
+      recipient = create(:recipient)
+      raw_token = recipient.generate_invite_token!
+
+      recipient.update!(email: "new@example.com")
+
+      expect(Recipient.find_by_invite_token(raw_token)).to be_nil
+      expect(recipient.reload).to have_attributes(invite_token_digest: nil, invite_expires_at: nil)
+      expect(recipient.invite_valid?).to be(false)
+    end
+
+    it "forgets the key update link" do
+      recipient = create(:recipient, :accepted, key_version: 1)
+      raw_token = recipient.generate_key_update_token!
+
+      recipient.update!(email: "new@example.com")
+
+      expect(Recipient.find_by_key_update_token(raw_token)).to be_nil
+      expect(recipient.reload).to have_attributes(
+        key_update_token_digest: nil, key_update_sent_at: nil, key_update_expires_at: nil
+      )
+    end
+
+    it "keeps both links when only the name or the spelling of the address changes" do
+      recipient = create(:recipient, email: "same@example.com")
+      raw_token = recipient.generate_invite_token!
+
+      recipient.update!(name: "Another Name", email: " SAME@example.com ")
+
+      expect(Recipient.find_by_invite_token(raw_token)).to eq(recipient)
+      expect(recipient.invite_valid?).to be(true)
+    end
+  end
+
   describe "scopes" do
     describe ".with_keys" do
       it "includes accepted recipients with keys" do
@@ -90,6 +126,26 @@ RSpec.describe Recipient, type: :model do
       expect(Recipient.find_by_key_update_token(second)).to eq(recipient)
     end
 
+    # Nothing validated changes: a stored row that today's rules would refuse
+    # can still be sent a link, as it can still spend one (apply_key_update!).
+    it "is stored without running the recipient's validations" do
+      recipient.update_columns(passphrase_hint: "x" * 281, updated_at: 1.day.ago)
+      expect(recipient.reload).not_to be_valid
+
+      freeze_time do
+        raw_token = recipient.generate_key_update_token!
+
+        expect(recipient.reload).to have_attributes(
+          key_update_token_digest: Digest::SHA256.hexdigest(raw_token),
+          key_update_sent_at: Time.current,
+          key_update_expires_at: AppConfig.key_update_token_ttl_days.days.from_now,
+          updated_at: Time.current,
+          passphrase_hint: "x" * 281
+        )
+        expect(recipient.key_update_valid?).to be(true)
+      end
+    end
+
     it "is not valid once expired, or for a recipient who no longer needs it" do
       recipient.generate_key_update_token!
       travel_to(recipient.key_update_expires_at + 1.second) { expect(recipient.key_update_valid?).to be(false) }
@@ -131,6 +187,26 @@ RSpec.describe Recipient, type: :model do
     it "sets invite_expires_at" do
       recipient.generate_invite_token!
       expect(recipient.invite_expires_at).to be > Time.current
+    end
+
+    # As for key update links: nothing validated changes.
+    it "is stored without running the recipient's validations" do
+      create(:recipient, user: recipient.user, email: "stored@example.com")
+      recipient.update_columns(email: "Stored@Example.com", updated_at: 1.day.ago)
+      expect(recipient.reload).not_to be_valid
+
+      freeze_time do
+        raw_token = recipient.generate_invite_token!
+
+        expect(recipient.reload).to have_attributes(
+          invite_token_digest: Digest::SHA256.hexdigest(raw_token),
+          invite_sent_at: Time.current,
+          invite_expires_at: AppConfig.invite_token_ttl_days.days.from_now,
+          updated_at: Time.current,
+          email: "Stored@Example.com"
+        )
+        expect(recipient.invite_valid?).to be(true)
+      end
     end
   end
 

@@ -50,6 +50,7 @@ class AuditLog < ApplicationRecord
     recipient_key_updated
     recipient_key_update_refused
     key_update_token_invalid
+    recipient_email_changed
   ].freeze
 
   validates :actor_type, presence: true, inclusion: { in: ACTOR_TYPES }

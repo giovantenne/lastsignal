@@ -19,6 +19,9 @@ class Recipient < ApplicationRecord
 
   before_validation :normalize_email
   before_validation :normalize_passphrase_hint
+  # Links already sent went to the old address, and whoever reads that
+  # mailbox is not the recipient any more.
+  before_update :forget_sent_links, if: :will_save_change_to_email?
 
   scope :with_keys, -> { accepted.joins(:recipient_key) }
   # Accepted recipients whose key is of an older version than the one new
@@ -37,14 +40,17 @@ class Recipient < ApplicationRecord
     end
   end
 
-  # Generate invite token and set expiration
+  # Generate invite token and set expiration. Without the recipient's own
+  # validations, as for the key update link below.
   def generate_invite_token!
     raw_token = SecureRandom.urlsafe_base64(32)
+    now = Time.current
 
-    update!(
+    update_columns(
       invite_token_digest: self.class.digest(raw_token),
-      invite_sent_at: Time.current,
-      invite_expires_at: AppConfig.invite_token_ttl_days.days.from_now
+      invite_sent_at: now,
+      invite_expires_at: now + AppConfig.invite_token_ttl_days.days,
+      updated_at: now
     )
 
     raw_token
@@ -99,13 +105,18 @@ class Recipient < ApplicationRecord
   end
 
   # Returns the raw token for the email. A new link replaces the previous one.
+  # Without the recipient's own validations: nothing they check changes
+  # here, and an email or hint that today's rules would refuse must not
+  # keep the recipient on the old key.
   def generate_key_update_token!
     raw_token = SecureRandom.urlsafe_base64(32)
+    now = Time.current
 
-    update!(
+    update_columns(
       key_update_token_digest: self.class.digest(raw_token),
-      key_update_sent_at: Time.current,
-      key_update_expires_at: AppConfig.key_update_token_ttl_days.days.from_now
+      key_update_sent_at: now,
+      key_update_expires_at: now + AppConfig.key_update_token_ttl_days.days,
+      updated_at: now
     )
 
     raw_token
@@ -251,6 +262,14 @@ class Recipient < ApplicationRecord
 
   def normalize_email
     self.email = email&.downcase&.strip
+  end
+
+  def forget_sent_links
+    self.invite_token_digest = nil
+    self.invite_expires_at = nil
+    self.key_update_token_digest = nil
+    self.key_update_sent_at = nil
+    self.key_update_expires_at = nil
   end
 
   def normalize_passphrase_hint

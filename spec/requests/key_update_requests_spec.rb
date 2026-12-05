@@ -44,11 +44,55 @@ RSpec.describe "Asking recipients to update their key", type: :request do
         original.call(recipient, raw_token)
       end
 
-      2.times { post request_key_update_recipient_path(outdated) }
+      post request_key_update_recipient_path(outdated)
+      travel(RecipientsController::SEND_COOLDOWN + 1.second) { post request_key_update_recipient_path(outdated) }
 
       expect(tokens.uniq.size).to eq(2)
       expect(Recipient.find_by_key_update_token(tokens.first)).to be_nil
       expect(Recipient.find_by_key_update_token(tokens.last)).to eq(outdated)
+    end
+
+    # Each new link replaces the one the recipient may be about to use.
+    it "does not send another link while the previous one is less than 10 minutes old" do
+      post request_key_update_recipient_path(outdated)
+      link = outdated.reload.slice(:key_update_token_digest, :key_update_sent_at, :key_update_expires_at)
+
+      travel 4.minutes do
+        expect {
+          25.times { post request_key_update_recipient_path(outdated), headers: { "HTTP_REFERER" => recipient_url(outdated) } }
+        }.not_to have_enqueued_mail
+      end
+
+      expect(response).to redirect_to(recipient_url(outdated))
+      expect(flash[:alert]).to eq(
+        "A key update link was sent to #{outdated.email} 4 minutes ago. You can ask again in a few minutes."
+      )
+      expect(flash[:notice]).to be_nil
+      expect(outdated.reload.slice(:key_update_token_digest, :key_update_sent_at, :key_update_expires_at)).to eq(link)
+      expect(AuditLog.for_action("recipient_key_update_requested").count).to eq(1)
+    end
+
+    it "sends another link once 10 minutes have passed" do
+      post request_key_update_recipient_path(outdated)
+
+      travel 10.minutes + 1.second do
+        expect {
+          post request_key_update_recipient_path(outdated)
+        }.to have_enqueued_mail(RecipientMailer, :key_update_request).once
+      end
+      expect(flash[:alert]).to be_nil
+    end
+
+    # A row stored before a validation existed, or before it was tightened.
+    it "asks a recipient whose stored row today's validations would refuse" do
+      outdated.update_columns(passphrase_hint: "x" * 281)
+
+      expect {
+        post request_key_update_recipient_path(outdated)
+      }.to have_enqueued_mail(RecipientMailer, :key_update_request).with(outdated, String)
+
+      expect(response).to redirect_to(recipients_path)
+      expect(outdated.reload.key_update_valid?).to be(true)
     end
 
     it "returns to the page it was asked from" do
