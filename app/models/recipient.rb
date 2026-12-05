@@ -142,6 +142,12 @@ class Recipient < ApplicationRecord
   # Raises KeyUpdateRefused, or ActiveRecord::RecordInvalid when the new key
   # or an envelope fails the checks every key and envelope get.
   #
+  # On success the link is spent by expiring it, not by forgetting it: it
+  # can never be valid again, but a second submission of it (a retry after a
+  # lost response, a second tab) is told the key is already updated
+  # (KeyUpdateRefused :already_updated) instead of failing, and so is the
+  # recipient who opens it again. CleanupExpiredTokensJob forgets it later.
+  #
   # Everything is checked inside the transaction, after the lock. SQLite
   # transactions are IMMEDIATE here (Rails' default): each takes the
   # database's write lock when it begins, so no other write can commit
@@ -158,6 +164,7 @@ class Recipient < ApplicationRecord
   def apply_key_update!(raw_token:, public_key_b64u:, key_version:, proof_b64u:, envelopes:)
     transaction do
       lock!
+      raise KeyUpdateRefused.new(:already_updated) if key_update_applied?(raw_token)
       raise KeyUpdateRefused.new(:link_invalid) unless key_update_token_current?(raw_token) && key_update_valid?
       raise KeyUpdateRefused.new(:sender_delivered) if user.delivered?
       raise KeyUpdateRefused.new(:unsupported_key_version) unless key_version == RecipientKey::CURRENT_KEY_VERSION
@@ -186,7 +193,9 @@ class Recipient < ApplicationRecord
 
       rewrapped = envelopes.index_by { |envelope| envelope[:id] }
       stored.each do |message_recipient|
-        envelope = rewrapped.fetch(message_recipient.id)
+        # same_envelopes? ensures there is one; the check below refuses the
+        # update if a row was left as it was.
+        envelope = rewrapped[message_recipient.id] or next
         message_recipient.recipient = self
         message_recipient.update!(
           encrypted_msg_key_b64u: envelope[:encrypted_msg_key_b64u],
@@ -202,8 +211,17 @@ class Recipient < ApplicationRecord
         raise KeyUpdateRefused.new(:incomplete)
       end
 
-      update!(key_update_token_digest: nil)
+      # Without the recipient's own validations: an email or hint that
+      # today's rules would refuse must not undo the update.
+      now = Time.current
+      update_columns(key_update_expires_at: now, updated_at: now)
     end
+  end
+
+  # The link is the current one and the key it was sent for has been
+  # replaced by a current one: what a successful update leaves.
+  def key_update_applied?(raw_token)
+    key_update_token_current?(raw_token) && accepted? && recipient_key.present? && !needs_key_update?
   end
 
   # Check if recipient has a valid key for encryption

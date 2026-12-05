@@ -169,14 +169,10 @@ RSpec.describe "Key updates", type: :request do
       expect(response).to have_http_status(:ok)
     end
 
-    it "says so when the key is already up to date" do
+    it "reassures a recipient who opens the link again after updating" do
       submit
       expect(response).to have_http_status(:ok)
 
-      get key_update_path(token: raw_token)
-      expect(response).to redirect_to(login_path)
-
-      recipient.update_columns(key_update_token_digest: Digest::SHA256.hexdigest(raw_token))
       get key_update_path(token: raw_token)
       expect(response).to redirect_to(login_path)
       expect(flash[:notice]).to eq("Your key is already up to date.")
@@ -220,7 +216,8 @@ RSpec.describe "Key updates", type: :request do
       expect(rows.map { |mr| [ mr.envelope_algo, mr.envelope_version ] }).to all(eq([ "xwing_xchacha20poly1305", 2 ]))
       expect(MessageRecipient.where(recipient: recipient, envelope_version: 1)).to be_empty
 
-      expect(recipient.key_update_token_digest).to be_nil
+      expect(recipient.key_update_token_digest).to eq(Digest::SHA256.hexdigest(raw_token))
+      expect(recipient.key_update_valid?).to be(false)
       expect(recipient.needs_key_update?).to be(false)
       expect(Recipient.with_outdated_key).not_to include(recipient)
 
@@ -250,7 +247,8 @@ RSpec.describe "Key updates", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(recipient.reload.recipient_key).to have_attributes(key_version: 2, public_key_b64u: new_public_key_b64u)
-      expect(recipient.key_update_token_digest).to be_nil
+      expect(recipient.key_update_token_digest).to eq(Digest::SHA256.hexdigest(raw_token))
+      expect(recipient.key_update_valid?).to be(false)
     end
 
     describe "the link" do
@@ -279,14 +277,67 @@ RSpec.describe "Key updates", type: :request do
         expect(response).to have_http_status(:ok)
       end
 
-      it "works once" do
+      # A retry after a lost response, or a second tab, must not tell a
+      # recipient whose key was updated that it failed.
+      it "works once, and says so again to a second submission without changing anything" do
         submit
         expect(response).to have_http_status(:ok)
         after_first = stored_state(recipient)
 
-        submit(public_key_b64u: random_b64u(1216))
-        expect(response).to have_http_status(:not_found)
-        expect(stored_state(recipient)).to eq(after_first)
+        [ submission, submission(public_key_b64u: random_b64u(1216)) ].each do |params|
+          post key_update_path(token: raw_token), params: params, as: :json
+
+          expect(response).to have_http_status(:ok)
+          expect(JSON.parse(response.body)).to eq("success" => true, "already_updated" => true)
+          expect(stored_state(recipient)).to eq(after_first)
+        end
+        expect(AuditLog.for_action("recipient_key_updated").count).to eq(1)
+      end
+
+      it "cannot change anything once spent, even if the key were version 1 again" do
+        version1 = stored_state(recipient)
+        submit
+        expect(response).to have_http_status(:ok)
+
+        # Put back every version 1 row as it was, so that only the link can
+        # stop a fully valid submission.
+        recipient.recipient_key.update_columns(version1[:key].slice("key_version", "public_key_b64u"))
+        version1[:envelopes].each do |row|
+          MessageRecipient.where(id: row["id"])
+                          .update_all(row.slice("encrypted_msg_key_b64u", "envelope_algo", "envelope_version"))
+        end
+        spent = stored_state(recipient)
+        expect(spent.except(:token_digest)).to eq(version1.except(:token_digest))
+
+        submit
+        expect(response).to have_http_status(:gone)
+        expect(stored_state(recipient)).to eq(spent)
+
+        get key_update_path(token: raw_token)
+        expect(flash[:alert]).to eq("This link has expired. Ask the sender for a new one.")
+      end
+
+      it "is spent even when the recipient's own row would fail today's validations" do
+        recipient.update_columns(passphrase_hint: "h" * 300)
+        expect(recipient.reload).not_to be_valid
+
+        submit
+
+        expect(response).to have_http_status(:ok)
+        expect(recipient.reload.recipient_key.key_version).to eq(2)
+        expect(recipient.key_update_valid?).to be(false)
+        expect(recipient.passphrase_hint.length).to eq(300)
+      end
+
+      it "answers success for a committed update even if the audit log fails" do
+        allow(AuditLog).to receive(:log).and_call_original
+        allow(AuditLog).to receive(:log).with(hash_including(action: "recipient_key_updated")).and_raise(ActiveRecord::StatementInvalid)
+
+        submit
+
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)).to eq("success" => true)
+        expect(recipient.reload.recipient_key.key_version).to eq(2)
       end
 
       it "refuses while the author's account is delivered" do
@@ -296,12 +347,15 @@ RSpec.describe "Key updates", type: :request do
         expect(response).to have_http_status(:forbidden)
       end
 
-      it "refuses for a recipient who already has a version 2 key" do
+      it "changes nothing for a recipient who already has a version 2 key" do
         recipient.recipient_key.update_columns(key_version: 2, public_key_b64u: random_b64u(1216))
+        before = stored_state(recipient)
 
         submit
-        expect(response).to have_http_status(:gone)
-        expect(recipient.reload.recipient_key.public_key_b64u).not_to eq(new_public_key_b64u)
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)).to eq("success" => true, "already_updated" => true)
+        expect(stored_state(recipient)).to eq(before)
+        expect(AuditLog.for_action("recipient_key_updated")).to be_empty
       end
     end
 
@@ -599,7 +653,8 @@ RSpec.describe "Key updates", type: :request do
 
         submit(envelopes: [])
 
-        expect(response).to have_http_status(:gone)
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)).to eq("success" => true, "already_updated" => true)
         expect(recipient.reload.recipient_key.public_key_b64u).to eq(first_key)
       end
 
@@ -615,7 +670,7 @@ RSpec.describe "Key updates", type: :request do
 
         submit
 
-        expect(response).to have_http_status(:gone)
+        expect(JSON.parse(response.body)).to eq("success" => true, "already_updated" => true)
         expect(recipient.reload.recipient_key.public_key_b64u).to eq(first_key)
         expect(recipient.message_recipients.order(:id).map(&:encrypted_msg_key_b64u))
           .to eq(first_envelopes.map { |e| e[:encrypted_msg_key_b64u] })

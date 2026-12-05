@@ -23,7 +23,8 @@ RSpec.describe "Recipient key update", type: :system do
     expect(rows.size).to eq(envelopes)
     expect(rows.map { |mr| [ mr.envelope_algo, mr.envelope_version ] }).to all(eq([ "xwing_xchacha20poly1305", 2 ]))
     expect(envelope_sizes(recipient)).to all(eq(1192))
-    expect(recipient.key_update_token_digest).to be_nil
+    expect(recipient.key_update_token_digest).to be_present
+    expect(recipient.key_update_valid?).to be(false)
   end
 
   describe "a stored version 1 message" do
@@ -234,15 +235,25 @@ RSpec.describe "Recipient key update", type: :system do
     expect_key_update_refused("This link has expired or was already used. Ask the sender for a new one.")
     expect(stored_key_and_envelopes(carla)).to eq(before)
 
-    # Used.
+    # Used, with the page also open in a second tab.
     carla.update_columns(key_update_expires_at: 1.day.from_now)
+    using_session(:second_tab) { open_key_update(second_link) }
     open_key_update(second_link)
     submit_key_update(passphrase: data.fetch("passphrase"))
     expect_key_updated
     after = stored_key_and_envelopes(carla)
 
+    # The second tab, still holding the version 1 envelopes, is told the key
+    # is updated, and changes nothing.
+    using_session(:second_tab) do
+      submit_key_update(passphrase: data.fetch("passphrase"))
+      expect_key_updated
+    end
+    expect(stored_key_and_envelopes(carla)).to eq(after)
+
+    # Coming back to the link later.
     visit key_update_path(token: second_link)
-    expect(page).to have_text("This key update link is not valid.")
+    expect(page).to have_text("Your key is already up to date.")
     expect(page).to have_no_button("Update My Key")
     expect(stored_key_and_envelopes(carla)).to eq(after)
   end

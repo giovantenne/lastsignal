@@ -87,16 +87,17 @@ class KeyUpdatesController < ApplicationController
       envelopes: envelopes
     )
 
-    AuditLog.log(
-      action: "recipient_key_updated",
-      user: recipient.user,
-      actor_type: "recipient",
-      metadata: { recipient_id: recipient.id, envelopes_count: envelopes.size },
-      request: request
-    )
-
+    # The update is committed: nothing after this may answer otherwise.
+    log_key_updated(recipient, envelopes.size)
     render json: { success: true }
   rescue Recipient::KeyUpdateRefused => e
+    # A second submission of a link that already worked changes nothing
+    # and is told so, as a success.
+    if e.reason == :already_updated
+      render json: { success: true, already_updated: true }
+      return
+    end
+
     status, message = REFUSALS.fetch(e.reason)
     if e.reason == :link_invalid
       log_invalid_token("stale", user: recipient.user)
@@ -143,6 +144,18 @@ class KeyUpdatesController < ApplicationController
       metadata: { reason: reason },
       request: request
     )
+  end
+
+  def log_key_updated(recipient, envelopes_count)
+    AuditLog.log(
+      action: "recipient_key_updated",
+      user: recipient.user,
+      actor_type: "recipient",
+      metadata: { recipient_id: recipient.id, envelopes_count: envelopes_count },
+      request: request
+    )
+  rescue StandardError => e
+    Rails.logger.error("Audit log for a committed key update failed: #{e.class}: #{e.message}")
   end
 
   def log_refusal(recipient, reason)
