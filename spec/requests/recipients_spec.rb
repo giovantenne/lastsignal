@@ -267,7 +267,7 @@ RSpec.describe "Recipients", type: :request do
 
   describe "POST /recipients/:id/resend_invite" do
     context "when recipient is invited" do
-      let(:recipient) { create(:recipient, user: user, state: "invited") }
+      let(:recipient) { create(:recipient, user: user, state: "invited", invite_sent_at: 1.hour.ago) }
 
       it "resends invite email" do
         expect {
@@ -278,6 +278,50 @@ RSpec.describe "Recipients", type: :request do
       it "redirects to recipients list" do
         post resend_invite_recipient_path(recipient)
         expect(response).to redirect_to(recipients_path)
+      end
+
+      # Each new link replaces the one the recipient may be about to use.
+      it "does not send another invite while the previous one is less than 10 minutes old" do
+        post resend_invite_recipient_path(recipient)
+        invite = recipient.reload.slice(:invite_token_digest, :invite_sent_at, :invite_expires_at)
+
+        travel 9.minutes do
+          expect {
+            25.times { post resend_invite_recipient_path(recipient) }
+          }.not_to have_enqueued_mail
+        end
+
+        expect(response).to redirect_to(recipients_path)
+        expect(flash[:alert]).to eq(
+          "An invite was sent to #{recipient.email} 9 minutes ago. You can send another in a few minutes."
+        )
+        expect(flash[:notice]).to be_nil
+        expect(recipient.reload.slice(:invite_token_digest, :invite_sent_at, :invite_expires_at)).to eq(invite)
+        expect(AuditLog.for_action("recipient_invite_sent").count).to eq(1)
+      end
+
+      it "sends another invite once 10 minutes have passed" do
+        post resend_invite_recipient_path(recipient)
+
+        travel 10.minutes + 1.second do
+          expect {
+            post resend_invite_recipient_path(recipient)
+          }.to have_enqueued_mail(RecipientMailer, :invite).once
+        end
+        expect(flash[:notice]).to eq("Invite resent to #{recipient.email}.")
+      end
+
+      it "does not resend the invite of a recipient who was just added" do
+        post recipients_path, params: { recipient: { email: "new@example.com" } }
+        added = user.recipients.find_by!(email: "new@example.com")
+
+        expect {
+          post resend_invite_recipient_path(added)
+        }.not_to have_enqueued_mail
+
+        expect(flash[:alert]).to eq(
+          "An invite was sent to new@example.com less than a minute ago. You can send another in a few minutes."
+        )
       end
     end
 

@@ -1,6 +1,11 @@
 # frozen_string_literal: true
 
 class RecipientsController < ApplicationController
+  # How long the author waits before sending a recipient another invite or
+  # key update link. Each new link replaces the previous one, which the
+  # recipient may be about to use, and every request is an email to them.
+  SEND_COOLDOWN = 10.minutes
+
   before_action :require_authentication
   before_action :prevent_delivered_actions,
                 only: [ :new, :create, :edit, :update, :destroy, :resend_invite, :request_key_update ]
@@ -106,6 +111,13 @@ class RecipientsController < ApplicationController
       return
     end
 
+    if sent_recently?(@recipient.invite_sent_at)
+      flash[:alert] = "An invite was sent to #{@recipient.email} #{time_since(@recipient.invite_sent_at)} ago. " \
+                      "You can send another in a few minutes."
+      redirect_to recipients_path
+      return
+    end
+
     send_invite
 
     flash[:notice] = "Invite resent to #{@recipient.email}."
@@ -116,10 +128,17 @@ class RecipientsController < ApplicationController
   # Emails a recipient with an older key a one-time link to move to the
   # current one. Only on the author's request: an email that asks for a
   # passphrase looks like phishing unless the recipient expects it. A new
-  # link replaces the previous one.
+  # link replaces the previous one, so not within SEND_COOLDOWN of it.
   def request_key_update
     unless @recipient.needs_key_update?
       flash[:alert] = "#{@recipient.display_name} does not need to update their key."
+      redirect_back_or_to recipients_path
+      return
+    end
+
+    if sent_recently?(@recipient.key_update_sent_at)
+      flash[:alert] = "A key update link was sent to #{@recipient.email} #{time_since(@recipient.key_update_sent_at)} ago. " \
+                      "You can ask again in a few minutes."
       redirect_back_or_to recipients_path
       return
     end
@@ -154,6 +173,14 @@ class RecipientsController < ApplicationController
       metadata: { recipient_id: @recipient.id },
       request: request
     )
+  end
+
+  def sent_recently?(sent_at)
+    sent_at.present? && sent_at > SEND_COOLDOWN.ago
+  end
+
+  def time_since(sent_at)
+    helpers.time_ago_in_words(sent_at)
   end
 
   def set_recipient
