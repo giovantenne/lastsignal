@@ -2,14 +2,14 @@
   <div class="flex items-center justify-between mb-6">
     <div>
       <nav class="text-sm text-gray-500 mb-2">
-        <%= link_to "Account", account_path, class: "hover:text-gray-700" %> /
+        <%= link_to "Account", account_path, class: "link" %> /
       </nav>
       <h1 class="text-2xl font-bold text-gray-900">Audit Log</h1>
     </div>
-    <%= link_to "Download CSV", audit_path(format: :csv), class: "inline-flex items-center px-3 py-2 rounded-md text-sm font-medium text-blue-600 hover:text-blue-800" %>
+    <%= link_to "Download CSV", audit_path(format: :csv), class: "link" %>
   </div>
 
-  <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+  <div class="card overflow-hidden">
     <table class="min-w-full divide-y divide-gray-200">
       <thead class="bg-gray-50">
         <tr>

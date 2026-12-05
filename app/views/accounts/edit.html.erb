@@ -3,12 +3,12 @@
 <div class="max-w-2xl mx-auto">
   <div class="flex items-center justify-between mb-8">
     <h1 class="text-2xl font-bold text-gray-900">Edit Check-in Settings</h1>
-    <%= link_to "Cancel", account_path, class: "text-sm text-gray-600 hover:text-gray-800" %>
+    <%= link_to "Cancel", account_path, class: "link" %>
   </div>
 
   <%= form_with model: @user, url: account_path, method: :patch, class: "space-y-8" do |f| %>
     <% if @user.errors.any? %>
-      <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+      <div class="rounded-xl border border-red-200 bg-red-50 p-4">
         <h3 class="text-sm font-medium text-red-800">
           <%= pluralize(@user.errors.count, "error") %> prevented your settings from being saved:
         </h3>
@@ -20,8 +20,8 @@
       </div>
     <% end %>
 
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-      <h2 class="text-lg font-medium text-gray-900 mb-6">Timing Settings</h2>
+    <div class="card card-pad">
+      <h2 class="section-title mb-6">Timing Settings</h2>
       
       <div class="space-y-6">
         <!-- Check-in Interval -->
@@ -84,8 +84,8 @@
     </div>
 
     <!-- Timeline Visualization -->
-    <div class="bg-blue-50 border border-blue-200 rounded-lg p-6">
-      <h3 class="text-sm font-medium text-blue-800 mb-4">How the check-in cycle works</h3>
+    <div class="notice border-blue-200 bg-blue-50">
+      <h3 class="text-sm font-semibold text-blue-900 mb-4">How the check-in cycle works</h3>
       <div class="flex items-center text-xs text-blue-700">
         <div class="flex-1 text-center">
           <div class="font-medium">Check-in</div>
@@ -122,8 +122,8 @@
     </div>
 
     <!-- Trusted Contact -->
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-      <h2 class="text-lg font-medium text-gray-900 mb-2">Trusted Contact (optional)</h2>
+    <div class="card card-pad">
+      <h2 class="section-title mb-2">Trusted Contact (optional)</h2>
       <p class="text-sm text-gray-600 mb-6">
         A Trusted Contact can confirm you're alive but temporarily unreachable. They can only pause delivery
         after the final reminder. They cannot read your messages or access your account.
@@ -177,8 +177,8 @@
     </div>
 
     <!-- Trusted Contact Flow -->
-    <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-6">
-      <h3 class="text-sm font-medium text-indigo-800 mb-4">How Trusted Contact works</h3>
+    <div class="notice border-indigo-200 bg-indigo-50">
+      <h3 class="text-sm font-semibold text-indigo-900 mb-4">How Trusted Contact works</h3>
       <div class="flex items-center text-xs text-indigo-700">
         <div class="flex-1 text-center">
           <div class="font-medium">Final Reminder</div>
