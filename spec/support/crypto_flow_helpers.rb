@@ -72,6 +72,19 @@ module CryptoFlowHelpers
     Message.where("id > ?", previous_id).sole
   end
 
+  # Replaces the content of a stored message through the edit form, keeping
+  # the recipients it already has. Every save encrypts under a new key and
+  # replaces all of the message's envelopes.
+  def edit_message(message, plaintext:)
+    visit edit_message_path(message)
+    fill_in "plaintext", with: plaintext
+    click_on "Encrypt & Save"
+    expect(page).to have_current_path(message_path(message))
+    expect_no_csp_violations
+
+    message.reload
+  end
+
   # Takes the author through the last step of the check-in state machine
   # (cooldown, then delivered, as ProcessCheckinsJob does) and runs the real
   # delivery job. Returns the raw delivery token from each recipient's

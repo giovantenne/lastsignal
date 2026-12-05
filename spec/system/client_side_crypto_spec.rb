@@ -95,6 +95,35 @@ RSpec.describe "Client-side cryptography", type: :system do
       decrypt_delivery(passphrase: "dario's passphrase, long enough")
       expect_decrypted_messages(plaintext)
     end
+
+    # Editing rebuilds every envelope of a stored message from what the edit
+    # form knows about each recipient's key.
+    it "keeps each recipient's format when the message is edited" do
+      v1_data, carla = load_stored_recipient("v1_crypto_box_seal", user: author)
+      dario, dario_invite = invite_recipient(author, email: "dario@example.com")
+      accept_invite(dario, dario_invite, passphrase: "dario's passphrase, long enough")
+
+      sign_in_through_browser(author)
+      message = write_message(plaintext: plaintext, recipients: [ carla, dario.reload ])
+      first_envelopes = message.message_recipients.pluck(:encrypted_msg_key_b64u)
+
+      edit_message(message, plaintext: "Rewritten.")
+
+      envelopes = message.message_recipients.to_h { |mr| [ mr.recipient_id, mr ] }
+      expect(envelopes.fetch(carla.id)).to have_attributes(envelope_algo: "crypto_box_seal", envelope_version: 1)
+      expect(envelopes.fetch(dario.id)).to have_attributes(envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2)
+      expect(envelopes.values.map(&:encrypted_msg_key_b64u)).not_to include(*first_envelopes)
+
+      delivery_tokens = deliver_messages(author)
+
+      open_delivery(delivery_tokens.fetch(carla.email))
+      decrypt_delivery(passphrase: v1_data.fetch("passphrase"))
+      expect_decrypted_messages("Rewritten.")
+
+      open_delivery(delivery_tokens.fetch("dario@example.com"))
+      decrypt_delivery(passphrase: "dario's passphrase, long enough")
+      expect_decrypted_messages("Rewritten.")
+    end
   end
 
   # A damaged envelope must fail on its own: the other messages of the same
