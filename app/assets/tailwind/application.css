@@ -1,1 +1,44 @@
 @import "tailwindcss";
+
+/*
+ * Shared building blocks. Pages use these instead of repeating the same long
+ * class lists, so a card or a link looks the same everywhere. Utilities still
+ * win over them: "card p-4" is a card with tighter padding.
+ */
+@layer components {
+  /* White panel that groups related content. Add padding at the call site
+     when the card has no separate footer ("card card-pad"). */
+  .card {
+    @apply rounded-xl border border-gray-200 bg-white shadow-sm;
+  }
+
+  .card-pad {
+    @apply p-5 sm:p-6;
+  }
+
+  /* Tinted panel for a message the user should not miss. The colour comes
+     from the call site: "notice border-blue-200 bg-blue-50". */
+  .notice {
+    @apply rounded-xl border p-5 sm:p-6;
+  }
+
+  /* Heading of a section inside a page. */
+  .section-title {
+    @apply text-base font-semibold text-gray-900;
+  }
+
+  /* Small grey caption above or beside a value. */
+  .field-label {
+    @apply text-sm font-medium text-gray-600;
+  }
+
+  /* Text link. Underlined so it does not rely on colour alone. */
+  .link {
+    @apply rounded-sm text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700;
+  }
+
+  /* Pill that shows a state, e.g. the account status. */
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold;
+  }
+}
