@@ -125,18 +125,18 @@ RSpec.describe Recipient, type: :model do
 
   describe "#accept!" do
     let(:recipient) { create(:recipient) }
-    let(:public_key) { Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false) }
+    let(:public_key) { Base64.urlsafe_encode64(SecureRandom.random_bytes(1216), padding: false) }
     let(:kdf_salt) { Base64.urlsafe_encode64(SecureRandom.random_bytes(16), padding: false) }
     let(:kdf_params) { { "opslimit" => 3, "memlimit" => 268_435_456, "algo" => "argon2id13" } }
 
     it "changes state to accepted" do
-      recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params)
+      recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params, key_version: 2)
       expect(recipient.state).to eq("accepted")
     end
 
     it "creates recipient_key" do
       expect {
-        recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params)
+        recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params, key_version: 2)
       }.to change { recipient.reload.recipient_key }.from(nil)
 
       expect(recipient.recipient_key.public_key_b64u).to eq(public_key)
@@ -144,14 +144,24 @@ RSpec.describe Recipient, type: :model do
 
     it "sets accepted_at" do
       freeze_time do
-        recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params)
+        recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params, key_version: 2)
         expect(recipient.accepted_at).to eq(Time.current)
       end
     end
 
     it "clears invite token" do
-      recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params)
+      recipient.accept!(public_key_b64u: public_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params, key_version: 2)
       expect(recipient.invite_token_digest).to be_nil
+    end
+
+    it "refuses a version 1 key and leaves the invite as it was" do
+      x25519_key = Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false)
+
+      expect {
+        recipient.accept!(public_key_b64u: x25519_key, kdf_salt_b64u: kdf_salt, kdf_params: kdf_params, key_version: 1)
+      }.to raise_error(ActiveRecord::RecordInvalid, /Key version must be 2 for a new key/)
+
+      expect(recipient.reload).to have_attributes(state: "invited", recipient_key: nil)
     end
   end
 

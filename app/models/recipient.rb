@@ -50,13 +50,16 @@ class Recipient < ApplicationRecord
       invite_expires_at > Time.current
   end
 
-  # Accept the invite and store the public key
-  def accept!(public_key_b64u:, kdf_salt_b64u:, kdf_params:, passphrase_hint: nil)
+  # Accept the invite and store the public key. key_version is the version
+  # the browser says it derived the key with; RecipientKey accepts only the
+  # current one.
+  def accept!(public_key_b64u:, kdf_salt_b64u:, kdf_params:, key_version:, passphrase_hint: nil)
     transaction do
       create_recipient_key!(
         public_key_b64u: public_key_b64u,
         kdf_salt_b64u: kdf_salt_b64u,
-        kdf_params: kdf_params
+        kdf_params: kdf_params,
+        key_version: key_version
       )
 
       update!(

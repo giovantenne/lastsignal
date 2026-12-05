@@ -15,9 +15,18 @@ FactoryBot.define do
       accepted_at { 1.day.ago }
       invite_token_digest { nil }
 
-      after(:create) do |recipient|
-        create(:recipient_key, recipient: recipient) unless recipient.recipient_key
+      after(:create) do |recipient, evaluator|
+        next if recipient.recipient_key
+
+        traits = evaluator.key_version == 1 ? [ :version1 ] : []
+        create(:recipient_key, *traits, recipient: recipient)
       end
+    end
+
+    # An accepted recipient who registered a version 1 key before version 2
+    # existed: create(:recipient, :accepted, key_version: 1).
+    transient do
+      key_version { RecipientKey::CURRENT_KEY_VERSION }
     end
 
     trait :expired_invite do

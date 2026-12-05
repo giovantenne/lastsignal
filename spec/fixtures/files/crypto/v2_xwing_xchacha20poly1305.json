@@ -1,0 +1,33 @@
+{
+  "about": [
+    "A recipient key and a message exactly as LastSignal stores them with the hybrid envelope (key_version 2, envelope_version 2).",
+    "Produced once through the real invite page and message form, in headless Chromium 158,",
+    "with libsodium-wrappers-sumo 0.8.4 as vendored, and copied from the database.",
+    "Cross-checked with native libsodium 1.0.22 and, without libsodium, with OpenSSL Argon2id, hashlib and pyca/cryptography ML-KEM-768.",
+    "Never regenerate it: it stands for the messages stored in this format."
+  ],
+  "passphrase": "hybrid envelope golden 2026",
+  "plaintext": "Ciao Bruno,\nthe keys are with the neighbour, «secondo piano» — ring twice.\nCode 9035 & <i>not</i> 0000. 🗝️🌧",
+  "recipient_key": {
+    "public_key_b64u": "NDG9wuvNnCyv7qxvy3k-gcS4rcm7jVYZMZd1DjvLIIA2RxKS91UTJ6aMeegZEaGlLqxFC2wethym6yOvlVJI3bEkqBNpe_QAVvCMKxFPu2qNM6CTHbFoLvNkRLYrLqVHBOI7qmqBgEPCS2orkYdP21A4rXCuFCEyQluKsHA4ykAQx-MI6pSdIdkvsnwnfmBxpMN1-wp4rpZiswUZ1ILI27mkiBwAg1BHFFYGbqtyFPd7PpyppbqOiZyapuIRY6LG5eq0bfdihPeSqyOxcaAjt_NAiVEl2UJl1vEK6QhxPdoID5xlptbIhxAkwIWgagso0jeNTtBMIEnHJcEnwSRpYqN5hJUbQ4KXflcigAav5CeLRNkeP_wKAwYGLBRyYIQpU6mTnnhbvosOXQpR8oV_xaUZYoAR9FaQWgwwjNgsuDSnHNDFNCws2HJ84KCyWJoYEfpaKiWVHQamtyI-0wYrgDPBBjDP_kW9EVWN4iOEhHnOAbAyJom7-_BnLTdxZWk_AIkDVjma81GUZEQhqpkLfHyxVpsNCZU2kIPA-JIfQSwEd4LL7ptA4npZIwow5KWoEgevqcQ-s3aoEWaF6JeEfXRbV-YqLml05aJb9-sJmXgpfiAGhVWgIkAU01JN58kuSquHyTPLFXEXofpZVVg4xhsjI-lOygyZ46WLcuSgRIKwMLPNdUfBZWmHpzt6DThu9tJYWqZaZlYLRuZrNHtd8rgGAdoNhfcMUBRIiHQNtSUayyWc6ow-pUIZdoZmk9otDcV6JLCkdLoA6yjNVRFIgsLFkBFomvCRAsGSwieywMnNFBBruscD2VilyvbFTZYhfoheLBfAZuh3kjJ6IhFo9QUJaQIRvhxG28EN9TEIT1iTW1Q6IKBRHutn3kwqAfRPOaalyCxKfaGKINNVERYWEgw4fwUT9IoLWsgPzJUvVlRdDoJCQsy0ucYJy8qSXBJ_h6etChoHMfSH-NsOImDKFvEndcB_tnWDIIk3y1Jc9nwIlNq3VZML9EMaLhmajKRNRaAII0Q5y4ljBoYRsgFbRiDD3IhRTwvKk_KRlWxWqqOecnjPOhSzdYNEoMSmSYtQ1xJRE9KHuCs2NUdaBasK3gR5xEydVntvXaRI9DMYNtKvM1zMvoF8Ejwd1Za_uKpPrMrJtQyAIAFTLKWhVVBy0UAC-SNlikwePZm458Omv6lKXvSMJqu4CGCJSwWtgiQjegTE83A1CjulT4FZyAvHniOLNuy1kuFZMotTIUHDQ1SvtMdVGwCYYZwFy7SjN2q9kRCYqqBcWuyGrACt6_ZOzRWi4IVt42EhRdAG8hYZgekFnHMqWCfBXFRwOtFUahxa8CUo0iie3fIFubyJ0ypThnq3vEy0woPMQ1iHO_SeESZ55UobqhlReOyLu-qqJhsyzFWzZ1sDouLDPlfGLcUkNBE3KVaOhJMvYZuc7GC1GAO09Yg0IVdQ0fiHPlELf8l-2OKsOrqahOZT9hxBGKsrkyPKvsAQBEtWgOXFItSQ8dkEgwWQqngmkRhCe7JdEBp4MwlA0fEpg67uIKKyxTl7Zaao14u66gFuY1ynN2M6xaRS3s4-_zC1YXeyJE4eADZ5ntQQa9ivb_WDrmDFuqOzMA",
+    "kdf_salt_b64u": "LsuvozROyjUyZAtIC0DLFQ",
+    "kdf_params": {
+      "opslimit": 3,
+      "memlimit": 268435456,
+      "algo": "argon2id13"
+    },
+    "key_version": 2
+  },
+  "message": {
+    "label": "Golden message v2",
+    "ciphertext_b64u": "yzSI605weDkdAhl8yCxifW_Zlf5HPJ7IlVGinMasVyyFiyDgNw9Ry5bqXRvv_krKHhxEYgk1fIUJMw6lN7i9kLLKb5wHUSOUBAR0GDrnNY4rtSPVDggR5SZhfb2zIOIeMWvXt6lmjo3uOnDSPquanp0QbmEzs8IuRmPYmstSebDuEuCFyrZ_",
+    "nonce_b64u": "P-Vmg2rv-nrwKUd9Cu_5oAPwnfjLOENk",
+    "aead_algo": "xchacha20poly1305_ietf",
+    "payload_version": 1
+  },
+  "envelope": {
+    "encrypted_msg_key_b64u": "1Q3jwrD0Ju_OcrGBkzfj7acK2kyAfZNlzGQxHAeJ8qJVQHPWLvqRLiUpe64KH7N-twBXnaqfKA0erCRMN_QroviOdnpUBJKdGua0CWkjMHPYS8cl5-wOjaeCm1JybfPnJrUAEGrVomi4qUTQ3cqCJXeNgdMrO4as96PJ8ERVhcF9ewiXOikwtasZSU4yxaVLAmDbnSrRauqLGGvf89BUjXDu3GF_jBjVkeTN6mHU2Tb3n-yU8I01sxJbFR0VKNFhF-BoYqk3TIVpkRe5yjoUuYaD0FprqkD8d7L3p1sfvEZgevBsFKiVlG0-eczlpbYyVq76KvgMjVlhL0aPdbAVEZXUZLwE7FIsPNI9tO0gmqpLODBpwpXeP0ycBh1zhPOTit4mGxVATJ5lKfCRRVmzswz9bC1P8a_7pKOxqmMzsh2SZR1t7pzZC2Ugg2uoQWnTI5KnVwDyHg-ff8FDiOfarHr4OvsIMSnZ9ZLMvz823yNBchjztWwQ2RG197v0EPLmXnCRsEV-qCpSlzQcCZsqMjYFk1l2voTCPi_yoD5kMfcUqtB_W8PLRzWKkqmBQQkA9d3Y9gPeZc07_5yYCKlY6bRutKUx0NY-bE4nUR7Uky9mGQVIQejuBQH7OK0zvEu18Sh5VR2btKtuRZwNRor79b-0EYg-n6z6XMKMwEm-9hs2WN1osmLiwRhElekbz-GJWfhkLdUKJ9xZKvr_YMY4dF64I8dhgT78i8LOYNBhQcEz-r88TFqIhGkoqUtsuw2PEymyMRNtvVNrVnPlW-sNVVq4teyf3JG0Uoo-gyEeQ7otAWH5Z3OKaJ2o4wf2-MMekz8w-ZGVMv6K7wi47ndxR1Pu7EJmNEUsJ2xpjzDdrwB0lAUQIHNRlkyWkY6AaQnujO3WTg8rREKugV_ZWq7fHr1IfgMoRdQGt-x4mEml3Efh77p-M1CwIqToDnD2gFWcjypdUvd8sE8wImQjwGVpeVfhuaX5gWLWDngBb0VdYcG0fppNbfowEPi5umqu8ufKvTwpyTv6wdIU48fHRSSUhlEg_irMHw-Yu1WwaDJZ35POq8KkAIICObJLxxtoQj45qb1a5sRB4XoHAK6AiI1Vho1BpJUZNWE8MFOTZo036Ml33jjR9Q0KOVH2HlePWMn9ooBqmjbR6JODtRVhpoDwCWOICwUD16fCQ2yuJc4ecN0mc9gtD9O0v5PWwHiWeWova3tac76bpccpZYevhg2vKXsr0yLvYxjQnaQs2ue4qRphrJBdj9UiGb05NYCYvPPmSX1P9VNyiT0Bf813sg1_71OedX_UNl3IYFlNhOc1AM3CLCyNzE5iLtHIfX3VgU7u5X1N-WEtjIOAhMbEc7t0VtwAto8bq17QP4Y0N0PLEwUBthFaBLZqlN9l1_sq4lBECRVzYGPqGPFulGGEABjGZMbzYkjlj3szsS1kuHtD7bvZxzkI5uciDuQilYQcuh6eD590eE4uYmvAdv_vy36sXmRdU3lVOVTK6fCH036dTPCczuN6mMh74976tYp-VGJ6Sn7TpnuhCv6aEkttF7qKsSnOZyjvUjDt-B-sWLd0yQzCLiTTO2gaTA",
+    "envelope_algo": "xwing_xchacha20poly1305",
+    "envelope_version": 2
+  }
+}

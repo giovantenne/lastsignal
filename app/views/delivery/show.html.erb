@@ -224,6 +224,7 @@
           setStatus(`Decrypting message ${decryptedMessages.length + 1}...`, 'info');
 
           // Open the message key with the keypair for the envelope's version
+          // (sealed box for version 1, X-Wing for version 2)
           const msgKey = await openEnvelope(msg, seed);
 
           // Decrypt the message

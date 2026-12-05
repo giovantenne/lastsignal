@@ -87,6 +87,17 @@ class InvitesController < ApplicationController
       return
     end
 
+    # An invite page served before key versions existed sends none and
+    # derives a version 1 key. Only the current version is registered (also
+    # enforced by RecipientKey); the invite stays valid, so reloading the page
+    # and trying again works.
+    key_version = params.key?(:key_version) ? Integer(params[:key_version].to_s, exception: false) : 1
+
+    unless key_version == RecipientKey::CURRENT_KEY_VERSION
+      render json: { error: "Unsupported key version. Please reload the page and try again." }, status: :unprocessable_entity
+      return
+    end
+
     begin
       token_stale = false
 
@@ -102,6 +113,7 @@ class InvitesController < ApplicationController
           public_key_b64u: public_key_b64u,
           kdf_salt_b64u: kdf_salt_b64u,
           kdf_params: kdf_params,
+          key_version: key_version,
           passphrase_hint: passphrase_hint
         )
       end

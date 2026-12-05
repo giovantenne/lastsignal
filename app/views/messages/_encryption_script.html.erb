@@ -40,7 +40,9 @@
       statusText.textContent = 'Wrapping keys for recipients...';
 
       // Wrap the message key for each recipient in the envelope format of
-      // the recipient's key version (sealed boxes, version 1, so far)
+      // the recipient's key version: sealed box for version 1 keys, X-Wing
+      // for version 2. Recipients keep their key version until they move to
+      // a new key, so one message can carry both.
       const recipientEnvelopes = [];
 
       for (const checkbox of checkboxes) {

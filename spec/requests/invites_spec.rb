@@ -10,7 +10,8 @@ RSpec.describe "Invites", type: :request do
 
     let(:valid_params) do
       {
-        public_key_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false),
+        public_key_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(1216), padding: false),
+        key_version: 2,
         kdf_salt_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(16), padding: false),
         kdf_params: { opslimit: 3, memlimit: 268_435_456, algo: "argon2id13" }.to_json
       }
@@ -101,6 +102,68 @@ RSpec.describe "Invites", type: :request do
 
       post accept_invite_path(token: raw_token), params: valid_params.merge(kdf_salt_b64u: "not base64!")
       expect(response).to have_http_status(:unprocessable_content)
+
+      expect(recipient.reload.state).to eq("invited")
+    end
+
+    it "registers the key as version 2" do
+      post accept_invite_path(token: raw_token), params: valid_params, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(recipient.reload.recipient_key).to have_attributes(
+        key_version: 2,
+        public_key_b64u: valid_params[:public_key_b64u]
+      )
+    end
+
+    describe "keys of an older version" do
+      let(:x25519_key) { Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false) }
+
+      it "refuses a version 1 key" do
+        post accept_invite_path(token: raw_token),
+             params: valid_params.merge(public_key_b64u: x25519_key, key_version: 1),
+             as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)["error"]).to eq("Unsupported key version. Please reload the page and try again.")
+      end
+
+      it "refuses a key sent without a version, as an invite page from before version 2 would" do
+        post accept_invite_path(token: raw_token),
+             params: valid_params.except(:key_version).merge(public_key_b64u: x25519_key),
+             as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      it "refuses an unknown version" do
+        [ 3, 0, "two", nil ].each do |key_version|
+          post accept_invite_path(token: raw_token), params: valid_params.merge(key_version: key_version), as: :json
+
+          expect(response).to have_http_status(:unprocessable_content)
+        end
+      end
+
+      it "leaves the invite usable for a version 2 key afterwards" do
+        post accept_invite_path(token: raw_token),
+             params: valid_params.merge(public_key_b64u: x25519_key, key_version: 1),
+             as: :json
+        expect(recipient.reload).to have_attributes(state: "invited", recipient_key: nil)
+        expect(recipient.invite_valid?).to be(true)
+
+        post accept_invite_path(token: raw_token), params: valid_params, as: :json
+        expect(response).to have_http_status(:success)
+      end
+    end
+
+    it "refuses a version 2 key of the wrong size" do
+      [ 32, 1184, 1215, 1217 ].each do |bytes|
+        key = Base64.urlsafe_encode64(SecureRandom.random_bytes(bytes), padding: false)
+        post accept_invite_path(token: raw_token), params: valid_params.merge(public_key_b64u: key), as: :json
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)["error"]).to include("Public key b64u must be 1216 bytes")
+      end
 
       expect(recipient.reload.state).to eq("invited")
     end
