@@ -1,0 +1,134 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+# Rails routes more than the path written in config/routes.rb to an action:
+# a format suffix, repeated slashes and a trailing slash all reach it, and
+# HEAD reaches the GET action. Each of them must count against the same
+# limit as the plain request (config/initializers/rack_attack.rb).
+RSpec.describe "Rate limiting", type: :request do
+  around do |example|
+    original_store = Rack::Attack.cache.store
+    Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+    # A throttle counts per clock window: an example that ran across the end
+    # of one would start counting again.
+    freeze_time { example.run }
+  ensure
+    Rack::Attack.cache.store = original_store
+  end
+
+  let(:token) { SecureRandom.urlsafe_base64(32) }
+
+  # Other spellings of a path that Rails routes to the same action.
+  def spellings_of(path)
+    [ "#{path}.json", "/#{path}", path.sub(%r{/(?=[^/]*\z)}, "//"), "#{path}/", "/#{path}.html/" ]
+  end
+
+  def use_up(limit)
+    limit.times do
+      yield
+      expect(response).not_to have_http_status(:too_many_requests)
+    end
+  end
+
+  def expect_throttled(description)
+    yield
+    expect(response).to have_http_status(:too_many_requests), "#{description} was not throttled (#{response.status})"
+  end
+
+  describe "pages" do
+    {
+      "the login page" => [ 30, "/auth/login" ],
+      "the magic link" => [ 10, "/auth/verify/%s" ],
+      "the check-in page" => [ 20, "/checkin/confirm/%s" ],
+      "the invite page" => [ 30, "/invites/%s" ],
+      "the key update page" => [ 30, "/key_update/%s" ],
+      "the delivery page" => [ 30, "/delivery/%s" ],
+      "the delivery payload" => [ 30, "/delivery/%s/payload" ],
+      "the trusted contact page" => [ 10, "/trusted_contact/%s" ],
+      "the emergency stop form" => [ 20, "/emergency" ]
+    }.each do |name, (limit, template)|
+      it "counts every spelling of #{name}, and HEAD, as the page itself" do
+        path = format(template, token)
+        use_up(limit) { get path }
+
+        expect_throttled("GET #{path}") { get path }
+        expect_throttled("HEAD #{path}") { head path }
+        spellings_of(path).each do |spelling|
+          expect_throttled("GET #{spelling}") { get spelling }
+          expect_throttled("HEAD #{spelling}") { head spelling }
+        end
+      end
+    end
+
+    it "writes no audit entry for a throttled key update link, however it is spelled" do
+      path = key_update_path(token: token)
+      use_up(30) { get path }
+
+      expect {
+        head path
+        spellings_of(path).each { |spelling| get spelling }
+      }.not_to change(AuditLog.for_action("key_update_token_invalid"), :count).from(30)
+    end
+  end
+
+  describe "submissions" do
+    {
+      "a magic link request" => [ AppConfig.rate_limit_magic_link_per_ip, :post, "/auth/magic_link" ],
+      "a check-in" => [ 20, :post, "/checkin/confirm/%s" ],
+      "an invite acceptance" => [ 10, :post, "/invites/%s" ],
+      "a key update" => [ 10, :post, "/key_update/%s" ],
+      "a trusted contact confirmation" => [ 10, :post, "/trusted_contact/%s/confirm" ],
+      "a keep-alive" => [ AppConfig.rate_limit_external_checkin_per_ip, :post, "/webhooks/keepalive" ],
+      "an emergency stop" => [ 5, :post, "/emergency" ],
+      "a reset after delivery" => [ 5, :post, "/account/reset_after_delivery" ],
+      "an account deletion" => [ 5, :delete, "/account" ]
+    }.each do |name, (limit, verb, template)|
+      it "counts every spelling of #{name} as the request itself" do
+        path = format(template, token)
+        use_up(limit) { send(verb, path) }
+
+        expect_throttled("#{verb.upcase} #{path}") { send(verb, path) }
+        spellings_of(path).each do |spelling|
+          expect_throttled("#{verb.upcase} #{spelling}") { send(verb, spelling) }
+        end
+      end
+    end
+
+    it "limits magic links per email address, however the path is spelled" do
+      user = create(:user)
+
+      expect {
+        [ "/auth/magic_link.json", "//auth/magic_link", "/auth/magic_link/", "/auth/magic_link.json" ].each do |spelling|
+          post spelling, params: { email: user.email }
+        end
+      }.to have_enqueued_mail(AuthMailer, :magic_link).exactly(3).times
+
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "limits emergency stop attempts per email address, however the path is spelled" do
+      user = create(:user)
+      attempt = { email: user.email, recovery_code: "WRONG-CODE-0000-0000" }
+
+      5.times { |n| post "/emergency.html", params: attempt, env: { "REMOTE_ADDR" => "192.0.2.#{n}" } }
+      expect(response).to have_http_status(:unprocessable_content)
+
+      post "//emergency", params: attempt, env: { "REMOTE_ADDR" => "198.51.100.10" }
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "limits keep-alives per token, however the path is spelled" do
+      raw_token = create(:user).generate_external_checkin_token!
+      headers = { "Authorization" => "Bearer #{raw_token}" }
+
+      AppConfig.rate_limit_external_checkin_per_token.times do |n|
+        post "/webhooks/keepalive.json", headers: headers, env: { "REMOTE_ADDR" => "192.0.2.#{n}" }
+        expect(response).not_to have_http_status(:too_many_requests)
+      end
+
+      post "/webhooks/keepalive/", headers: headers, env: { "REMOTE_ADDR" => "198.51.100.10" }
+      expect(response).to have_http_status(:too_many_requests)
+    end
+  end
+end
