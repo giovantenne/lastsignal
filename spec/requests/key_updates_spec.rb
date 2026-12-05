@@ -226,6 +226,18 @@ RSpec.describe "Key updates", type: :request do
       expect(log.metadata).to eq("recipient_id" => recipient.id, "envelopes_count" => 2)
     end
 
+    it "gives each row its own envelope, whatever order they come in" do
+      envelopes = rewrapped.reverse
+      expect(envelopes.map { |e| e[:id] }).to eq([ second_envelope.id, first_envelope.id ])
+
+      submit(envelopes: envelopes)
+
+      expect(response).to have_http_status(:ok)
+      envelopes.each do |envelope|
+        expect(MessageRecipient.find(envelope[:id]).encrypted_msg_key_b64u).to eq(envelope[:encrypted_msg_key_b64u])
+      end
+    end
+
     it "leaves the messages themselves and other recipients' envelopes alone" do
       other = create(:recipient, :accepted, user: author, key_version: 1)
       shared = create(:message_recipient, message: first_message, recipient: other)
@@ -691,6 +703,33 @@ RSpec.describe "Key updates", type: :request do
         expect(recipient.message_recipients.order(:id).map(&:encrypted_msg_key_b64u))
           .to eq(first_envelopes.map { |e| e[:encrypted_msg_key_b64u] })
       end
+    end
+
+    # The last check before the commit: should the set check ever let a row
+    # through untouched, the update is rolled back, not committed half-way.
+    it "refuses and rolls back if a row would keep its version 1 envelope" do
+      allow_any_instance_of(Recipient).to receive(:same_envelopes?).and_return(true)
+
+      expect_unchanged { submit(envelopes: rewrapped.first(1)) }
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(error).to eq("Your key could not be updated. Nothing was changed. Please try again later.")
+      expect(refusal_reasons).to eq([ "incomplete" ])
+    end
+
+    it "is rate limited by IP" do
+      original_store = Rack::Attack.cache.store
+      Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+
+      10.times do
+        post key_update_path(token: "invalid"), params: {}, as: :json
+        expect(response).to have_http_status(:not_found)
+      end
+
+      expect_unchanged { submit }
+      expect(response).to have_http_status(:too_many_requests)
+    ensure
+      Rack::Attack.cache.store = original_store
     end
 
     # The key and every envelope are written in one transaction: a failure
