@@ -27,23 +27,44 @@ RSpec.describe "Recipient key update", type: :system do
   end
 
   describe "a stored version 1 message" do
-    it "is still readable with the same passphrase after the update" do
+    # The message real users have: the author asks, the recipient follows the
+    # link in the email, and the message still opens after delivery.
+    it "survives the whole path, from the author's request to delivery" do
       data, stored_author, carla = load_stored_message("v1_crypto_box_seal")
       envelope = carla.message_recipients.sole
-      old_key = carla.recipient_key.attributes
+      key_id = carla.recipient_key.id
 
-      open_key_update(carla.generate_key_update_token!)
-      submit_key_update(passphrase: data.fetch("passphrase"))
-      expect_key_updated
+      sign_in_through_browser(stored_author)
+      expect(page).to have_text("1 recipient uses an older encryption key")
+      click_on "Review recipients"
+      within("ul.divide-y > li", text: carla.email) { expect(page).to have_text("Older key") }
+      raw_token = ask_for_key_update(carla)
+
+      using_session(:recipient) do
+        open_key_update(raw_token)
+        expect(page).to have_text(stored_author.email)
+        submit_key_update(passphrase: data.fetch("passphrase"))
+        expect_key_updated
+      end
 
       expect_version2_only(carla, envelopes: 1)
       expect(carla.recipient_key).to have_attributes(
-        id: old_key["id"],
+        id: key_id,
         kdf_salt_b64u: data.dig("recipient_key", "kdf_salt_b64u"),
         kdf_params: data.dig("recipient_key", "kdf_params")
       )
-      expect(carla.recipient_key.public_key_b64u).not_to eq(old_key["public_key_b64u"])
+      expect(carla.recipient_key.public_key_b64u).not_to eq(data.dig("recipient_key", "public_key_b64u"))
       expect(carla.message_recipients.sole).to have_attributes(id: envelope.id, message_id: envelope.message_id)
+      expect(carla.message_recipients.sole.encrypted_msg_key_b64u).not_to eq(data.dig("envelope", "encrypted_msg_key_b64u"))
+      expect(carla.messages.sole.ciphertext_b64u).to eq(data.dig("message", "ciphertext_b64u"))
+      expect(AuditLog.for_action("recipient_key_updated").sole.user_id).to eq(stored_author.id)
+
+      # The author's pages show the recipient as up to date.
+      visit dashboard_path
+      expect(page).to have_no_text("uses an older encryption key")
+      visit recipient_path(carla)
+      expect(page).to have_no_text("Older key")
+      expect(page).to have_no_button("Ask to update key")
 
       open_delivery(deliver_messages(stored_author).fetch(carla.email))
       decrypt_delivery(passphrase: data.fetch("passphrase"))

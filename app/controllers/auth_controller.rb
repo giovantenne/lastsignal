@@ -117,6 +117,7 @@ class AuthController < ApplicationController
     @recipients_count = user.recipients.accepted.count
     @messages_count = user.messages.count
     @has_active_messages = user.has_active_messages?
+    @outdated_key_count = user.recipients.with_outdated_key.count
     @show_recovery_code = recovery_code
 
     flash.now[:notice] = "Recovery code generated. Save it in a safe place."

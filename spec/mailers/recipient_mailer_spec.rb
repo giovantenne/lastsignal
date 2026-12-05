@@ -26,6 +26,32 @@ RSpec.describe RecipientMailer, type: :mailer do
     end
   end
 
+  describe "#key_update_request" do
+    let(:user) { create(:user, email: "sender@example.com") }
+    let(:recipient) { create(:recipient, :accepted, user: user, email: "recipient@example.com", key_version: 1) }
+    let(:raw_token) { SecureRandom.urlsafe_base64(32) }
+    let(:mail) { described_class.key_update_request(recipient, raw_token) }
+
+    it "goes to the recipient and names the sender" do
+      expect(mail.to).to eq([ "recipient@example.com" ])
+      expect(mail.subject).to eq("sender@example.com asks you to update your encryption key on #{AppConfig.smtp_from_name}")
+    end
+
+    it "carries the link, its expiry and the site it opens, in both parts" do
+      [ mail.html_part, mail.text_part ].each do |part|
+        body = part.decoded
+        expect(body).to include("/key_update/#{raw_token}")
+        expect(body).to include("expires in #{AppConfig.key_update_token_ttl_days} days")
+        expect(body).to include("sender@example.com")
+        expect(body).to include(URI.parse(Rails.application.routes.url_helpers.key_update_url(
+          token: raw_token, **ActionMailer::Base.default_url_options
+        )).host)
+        expect(body.squish).to include("will never ask you to send your passphrase by email or to anyone")
+        expect(body.squish).to include("Your passphrase stays the same")
+      end
+    end
+  end
+
   describe "privacy policy link" do
     let(:user) { create(:user, email: "sender@example.com") }
     let(:recipient) { create(:recipient, user: user, email: "recipient@example.com") }

@@ -96,6 +96,30 @@
     </section>
   <% end %>
 
+  <% if @outdated_key_count.positive? && !@user.delivered? %>
+    <section class="notice mb-6 border-yellow-300 bg-yellow-50" aria-labelledby="outdated-keys-heading">
+      <div class="flex items-start gap-3">
+        <div class="flex-shrink-0">
+          <svg class="h-6 w-6 text-yellow-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h2 id="outdated-keys-heading" class="text-lg font-semibold text-yellow-900">
+            <%= pluralize(@outdated_key_count, "recipient") %> <%= @outdated_key_count == 1 ? "uses" : "use" %> an older encryption key
+          </h2>
+          <p class="mt-2 text-sm text-yellow-800">
+            They accepted your invite before LastSignal moved to keys that also resist future quantum computers,
+            and only they can update their key, with their passphrase.
+          </p>
+          <div class="mt-4">
+            <%= link_to "Review recipients", recipients_path, class: "link" %>
+          </div>
+        </div>
+      </div>
+    </section>
+  <% end %>
+
   <% if @user.delivered? %>
     <section class="notice mb-6 border-gray-300 bg-gray-50" aria-labelledby="delivered-heading">
       <div class="flex items-start gap-3">

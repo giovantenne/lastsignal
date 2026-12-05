@@ -46,6 +46,7 @@ Rails.application.routes.draw do
   resources :recipients, only: [ :index, :new, :create, :show, :edit, :update, :destroy ] do
     member do
       post :resend_invite
+      post :request_key_update
     end
   end
 

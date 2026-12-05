@@ -175,6 +175,7 @@ class AccountsController < ApplicationController
     @recipients_count = current_user.recipients.accepted.count
     @messages_count = current_user.messages.count
     @has_active_messages = current_user.has_active_messages?
+    @outdated_key_count = current_user.recipients.with_outdated_key.count
     @show_recovery_code = recovery_code
 
     flash.now[:notice] = "Recovery code generated. Save it in a safe place."

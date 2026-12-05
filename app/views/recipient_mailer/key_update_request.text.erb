@@ -1,0 +1,30 @@
+Please update your encryption key on <%= @app_name %>
+<%= "=" * 50 %>
+
+<%= @sender.email %> asked you to update the encryption key that protects the messages they leave for you on <%= @app_name %>.
+
+WHY?
+When you accepted the invite from <%= @sender.email %>, your browser made an encryption key from your passphrase. <%= @app_name %> now uses a newer kind of key, which also resists attacks by future quantum computers. Only you can make it, because it comes from your passphrase.
+
+WHAT YOU NEED TO DO
+Open the link below and enter the passphrase you chose when you accepted the invite. Your browser checks it and moves the messages waiting for you to the new key. Your passphrase stays the same, and it is never sent to us.
+
+Update your key here:
+<%= @key_update_url %>
+
+This link expires in <%= @expires_in_days %> days and works once.
+
+---
+
+SECURITY NOTICE
+<%= @app_name %> will never ask you to send your passphrase by email or to anyone. Type it only on the page this link opens, at <%= @site_host %>. If you did not expect this email, check with <%= @sender.email %> before you continue.
+
+If you cannot remember your passphrase, nothing changes if you ignore this email, but please tell <%= @sender.email %>: you need the passphrase to read their messages.
+
+---
+
+This is an automated message from <%= @app_name %>. Please do not reply to this email.
+<% if AppConfig.privacy_policy_url %>
+
+Privacy policy: <%= AppConfig.privacy_policy_url %>
+<% end %>

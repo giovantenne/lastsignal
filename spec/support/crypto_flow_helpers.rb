@@ -100,6 +100,24 @@ module CryptoFlowHelpers
     end
   end
 
+  # Asks a recipient with an older key to update it, from the recipients
+  # page, confirming the warning. Returns the raw token from the email the
+  # recipient gets.
+  def ask_for_key_update(recipient)
+    visit recipients_path
+    within("ul.divide-y > li", text: recipient.email) do
+      accept_confirm { click_on "Ask to update key" }
+    end
+    expect(page).to have_text("We emailed #{recipient.email} a link to update their key.")
+    expect_no_csp_violations
+
+    ActionMailer::Base.deliveries.clear
+    perform_enqueued_jobs
+    mail = ActionMailer::Base.deliveries.sole
+    expect(mail.to).to eq([ recipient.email ])
+    mail.text_part.decoded[%r{/key_update/([A-Za-z0-9_-]+)}, 1]
+  end
+
   # --- Recipient ------------------------------------------------------------
 
   # Derives a recipient public key with the shared module

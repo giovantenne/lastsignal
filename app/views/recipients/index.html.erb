@@ -37,8 +37,14 @@
                       Pending
                     </span>
                   <% end %>
+                  <% if recipient.needs_key_update? %>
+                    <span class="badge bg-orange-100 text-orange-800">Older key</span>
+                  <% end %>
                 </div>
                 <p class="mt-1 text-sm text-gray-500 truncate"><%= recipient.email %></p>
+                <% if recipient.needs_key_update? %>
+                  <%= render "key_update_note", recipient: recipient %>
+                <% end %>
                 <% if recipient.invited? && recipient.invite_expires_at %>
                   <p class="mt-1 text-xs text-gray-400">
                     Invite expires: <%= recipient.invite_expires_at.strftime("%B %d, %Y") %>
@@ -54,6 +60,9 @@
                       method: :post,
                       disabled: current_user.delivered?,
                       class: "text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
+                <% end %>
+                <% if recipient.needs_key_update? %>
+                  <%= render "key_update_button", recipient: recipient %>
                 <% end %>
                 <%= link_to "Edit", edit_recipient_path(recipient), class: "text-sm text-gray-600 hover:text-gray-800" %>
                 <%= button_to "Remove", recipient_path(recipient),

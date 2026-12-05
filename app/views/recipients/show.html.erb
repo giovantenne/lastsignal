@@ -91,7 +91,12 @@
       <dl class="space-y-4">
         <div class="flex justify-between">
           <dt class="text-sm font-medium text-gray-500">Key version</dt>
-          <dd class="text-sm text-gray-900">v<%= @recipient.recipient_key.key_version %></dd>
+          <dd class="text-sm text-gray-900">
+            v<%= @recipient.recipient_key.key_version %>
+            <% if @recipient.needs_key_update? %>
+              <span class="badge ml-2 bg-orange-100 text-orange-800">Older key</span>
+            <% end %>
+          </dd>
         </div>
         <div class="flex justify-between">
           <dt class="text-sm font-medium text-gray-500">Registered</dt>
@@ -104,6 +109,21 @@
           This recipient can receive encrypted messages. Their public key is stored securely.
         </p>
       </div>
+
+      <% if @recipient.needs_key_update? %>
+        <div id="key-update" class="notice mt-4 border-orange-200 bg-orange-50">
+          <h3 class="section-title">Ask them to update their key</h3>
+          <p class="mt-1 text-sm text-gray-700">
+            Their messages use an older kind of key. The current one also resists attacks by future quantum
+            computers. LastSignal can email them a one-time link: on that page they enter their passphrase,
+            and their browser makes the new key and moves their messages to it.
+          </p>
+          <%= render "key_update_note", recipient: @recipient %>
+          <div class="mt-3">
+            <%= render "key_update_button", recipient: @recipient %>
+          </div>
+        </div>
+      <% end %>
     </div>
   <% end %>
 
