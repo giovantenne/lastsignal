@@ -1,11 +1,10 @@
 <% content_for(:title) { "Dashboard - LastSignal" } %>
-<% dashboard_link = "rounded-sm text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" %>
 
 <div class="max-w-4xl mx-auto">
   <h1 class="text-2xl font-bold text-gray-900 mb-8">Dashboard</h1>
 
   <% if @show_recovery_code %>
-    <section class="mb-6 rounded-xl border border-red-300 bg-red-50 p-5 sm:p-6" aria-labelledby="recovery-heading">
+    <section class="notice mb-6 border-red-300 bg-red-50" aria-labelledby="recovery-heading">
       <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
           <svg class="h-6 w-6 text-red-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -44,7 +43,7 @@
   <% end %>
 
   <% if !@has_active_messages && !@user.paused? && !@user.delivered? %>
-    <section class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5 sm:p-6" aria-labelledby="hold-heading">
+    <section class="notice mb-6 border-blue-200 bg-blue-50" aria-labelledby="hold-heading">
       <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
           <svg class="h-6 w-6 text-blue-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -67,7 +66,7 @@
   <% end %>
 
   <% if @user.paused? %>
-    <section class="mb-6 rounded-xl border border-yellow-300 bg-yellow-50 p-5 sm:p-6" aria-labelledby="paused-heading">
+    <section class="notice mb-6 border-yellow-300 bg-yellow-50" aria-labelledby="paused-heading">
       <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
           <svg class="h-6 w-6 text-yellow-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -98,7 +97,7 @@
   <% end %>
 
   <% if @user.delivered? %>
-    <section class="mb-6 rounded-xl border border-gray-300 bg-gray-50 p-5 sm:p-6" aria-labelledby="delivered-heading">
+    <section class="notice mb-6 border-gray-300 bg-gray-50" aria-labelledby="delivered-heading">
       <div class="flex items-start gap-3">
         <div class="flex-shrink-0">
           <svg class="h-6 w-6 text-gray-600" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -160,21 +159,12 @@
     </section>
   <% end %>
 
-  <section class="mb-6 rounded-xl border border-gray-200 bg-white shadow-sm" aria-labelledby="status-heading">
+  <section class="card mb-6" aria-labelledby="status-heading">
     <div class="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
       <div class="min-w-0">
-        <% status_styles = {
-          "active" => "bg-green-100 text-green-800",
-          "grace" => "bg-yellow-100 text-yellow-800",
-          "cooldown" => "bg-red-100 text-red-800",
-          "delivered" => "bg-gray-100 text-gray-800",
-          "paused" => "bg-yellow-100 text-yellow-800"
-        } %>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 id="status-heading" class="text-sm font-medium text-gray-600">Check-in status</h2>
-          <span class="rounded-full px-2.5 py-1 text-xs font-semibold <%= status_styles.fetch(@user.state, "bg-gray-100 text-gray-800") %>">
-            <%= @user.state.capitalize %>
-          </span>
+          <h2 id="status-heading" class="field-label">Check-in status</h2>
+          <%= status_badge(@user) %>
         </div>
 
         <% if @user.paused? %>
@@ -225,27 +215,27 @@
   </section>
 
   <section class="mb-6" aria-labelledby="summary-heading">
-    <h2 id="summary-heading" class="text-base font-semibold text-gray-900">Summary</h2>
+    <h2 id="summary-heading" class="section-title">Summary</h2>
     <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
-      <div class="flex min-w-0 flex-col items-start rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-        <h3 class="text-sm font-medium text-gray-600">Messages</h3>
+      <div class="card flex min-w-0 flex-col items-start p-4 sm:p-5">
+        <h3 class="field-label">Messages</h3>
         <p class="mt-2 text-3xl font-semibold tracking-tight text-gray-900"><%= @messages_count %></p>
-        <div class="mt-auto pt-3"><%= link_to "Manage messages", messages_path, class: dashboard_link %></div>
+        <div class="mt-auto pt-3"><%= link_to "Manage messages", messages_path, class: "link" %></div>
       </div>
-      <div class="flex min-w-0 flex-col items-start rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
-        <h3 class="text-sm font-medium text-gray-600">Accepted recipients</h3>
+      <div class="card flex min-w-0 flex-col items-start p-4 sm:p-5">
+        <h3 class="field-label">Accepted recipients</h3>
         <p class="mt-2 text-3xl font-semibold tracking-tight text-gray-900"><%= @recipients_count %></p>
-        <div class="mt-auto pt-3"><%= link_to "Manage recipients", recipients_path, class: dashboard_link %></div>
+        <div class="mt-auto pt-3"><%= link_to "Manage recipients", recipients_path, class: "link" %></div>
       </div>
-      <div class="col-span-2 flex min-w-0 flex-col items-start rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:col-span-1 sm:p-5">
-        <h3 class="text-sm font-medium text-gray-600">Check-in interval</h3>
+      <div class="card col-span-2 flex min-w-0 flex-col items-start p-4 sm:col-span-1 sm:p-5">
+        <h3 class="field-label">Check-in interval</h3>
         <p class="mt-2 text-3xl font-semibold tracking-tight text-gray-900"><%= (@user.effective_checkin_interval_hours / 24.0).round %> days</p>
-        <div class="mt-auto pt-3"><%= link_to "Account settings", account_path, class: dashboard_link %></div>
+        <div class="mt-auto pt-3"><%= link_to "Account settings", account_path, class: "link" %></div>
       </div>
     </div>
   </section>
 
-  <section class="rounded-xl border border-gray-200 bg-gray-100/60 p-5 sm:p-6" aria-labelledby="encryption-heading">
+  <section class="notice border-gray-200 bg-gray-100/60" aria-labelledby="encryption-heading">
     <h2 id="encryption-heading" class="text-sm font-semibold text-gray-900">End-to-end encrypted</h2>
     <p class="mt-1 max-w-2xl text-sm leading-6 text-gray-600">
       Your messages are encrypted in your browser before being stored.
