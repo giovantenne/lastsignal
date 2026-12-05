@@ -2,8 +2,9 @@
 
 class RecipientsController < ApplicationController
   before_action :require_authentication
-  before_action :prevent_delivered_actions, only: [ :new, :create, :edit, :update, :destroy, :resend_invite ]
-  before_action :set_recipient, only: [ :show, :edit, :update, :destroy, :resend_invite ]
+  before_action :prevent_delivered_actions,
+                only: [ :new, :create, :edit, :update, :destroy, :resend_invite, :request_key_update ]
+  before_action :set_recipient, only: [ :show, :edit, :update, :destroy, :resend_invite, :request_key_update ]
 
   # GET /recipients
   def index
@@ -96,6 +97,33 @@ class RecipientsController < ApplicationController
 
     flash[:notice] = "Invite resent to #{@recipient.email}."
     redirect_to recipients_path
+  end
+
+  # POST /recipients/:id/request_key_update
+  # Emails a recipient with an older key a one-time link to move to the
+  # current one. Only on the author's request: an email that asks for a
+  # passphrase looks like phishing unless the recipient expects it. A new
+  # link replaces the previous one.
+  def request_key_update
+    unless @recipient.needs_key_update?
+      flash[:alert] = "#{@recipient.display_name} does not need to update their key."
+      redirect_back_or_to recipients_path
+      return
+    end
+
+    raw_token = @recipient.generate_key_update_token!
+    RecipientMailer.key_update_request(@recipient, raw_token).deliver_later
+
+    AuditLog.log(
+      action: "recipient_key_update_requested",
+      user: current_user,
+      metadata: { recipient_id: @recipient.id },
+      request: request
+    )
+
+    flash[:notice] = "We emailed #{@recipient.email} a link to update their key. " \
+                     "It expires in #{AppConfig.key_update_token_ttl_days} days."
+    redirect_back_or_to recipients_path
   end
 
   private

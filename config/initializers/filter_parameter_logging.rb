@@ -26,6 +26,7 @@ Rails.application.config.filter_parameters += [
   :kdf_salt,
   :magic_link,
   :invite_token,
+  :proof,
   :delivery_token,
   :checkin_confirm_token,
   :recovery_code,

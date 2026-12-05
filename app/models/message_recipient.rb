@@ -36,11 +36,13 @@ class MessageRecipient < ApplicationRecord
   # Validate recipient has a key
   validate :recipient_has_key
 
-  # Envelopes come from the author's browser. They are checked when the row
-  # is created, which happens on every save of a message
-  # (Message#update_encrypted replaces its rows), so rows stored earlier
-  # stay valid whatever formats are accepted later.
-  validate :envelope_matches_recipient_key, on: :create
+  # Envelopes come from a browser: the author's, which creates the rows on
+  # every save of a message (Message#update_encrypted replaces them), or the
+  # recipient's, which re-wraps them in place when it moves to a new key.
+  # They are checked whenever the envelope is written, so rows stored
+  # earlier stay valid whatever formats are accepted later, as long as
+  # nobody changes their envelope.
+  validate :envelope_matches_recipient_key, if: :envelope_changing?
 
   # Returns the datetime when this message becomes available to the recipient
   # Returns nil if the user hasn't been delivered yet
@@ -66,6 +68,16 @@ class MessageRecipient < ApplicationRecord
 
   private
 
+  # The envelope is sealed to the recipient, so moving a row to another
+  # recipient changes it as much as new bytes do.
+  def envelope_changing?
+    new_record? ||
+      will_save_change_to_encrypted_msg_key_b64u? ||
+      will_save_change_to_envelope_algo? ||
+      will_save_change_to_envelope_version? ||
+      will_save_change_to_recipient_id?
+  end
+
   # The server cannot open an envelope, but it can check that its format is
   # a known one, is the one for the key the recipient has now, and has the
   # size that format prescribes. This refuses, for example, a message form
@@ -78,7 +90,10 @@ class MessageRecipient < ApplicationRecord
     if format.nil? || format[:algo] != envelope_algo
       errors.add(:envelope_algo, "is not a supported envelope format")
     elsif envelope_version != key_version
-      errors.add(:envelope_version, "must match the recipient's key version (#{key_version})")
+      # Most often the recipient updated their key while the author's message
+      # form was open: MessagesController tells the author what to do.
+      errors.add(:envelope_version, :recipient_key_changed,
+                 message: "must match the recipient's key version (#{key_version})")
     else
       validate_base64url_bytes(:encrypted_msg_key_b64u, format[:bytes])
     end

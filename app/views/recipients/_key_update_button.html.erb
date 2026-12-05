@@ -1,0 +1,7 @@
+<%# Emails a recipient with an older key a link to update it (RecipientsController#request_key_update). %>
+<%= button_to "Ask to update key", request_key_update_recipient_path(recipient),
+    method: :post,
+    disabled: current_user.delivered?,
+    data: { turbo_confirm: "Email #{recipient.display_name} a link to update their key? " \
+                           "The page asks for their passphrase, so make sure they expect it." },
+    class: "text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50 disabled:cursor-not-allowed" %>

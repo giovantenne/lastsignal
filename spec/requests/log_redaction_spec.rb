@@ -62,6 +62,30 @@ RSpec.describe "Tokens in the logs", type: :request do
       expect(log).not_to include(raw_token)
     end
 
+    it "does not log the key update token, nor what the page submits" do
+      recipient = create(:recipient, :accepted, user: user, key_version: 1)
+      raw_token = recipient.generate_key_update_token!
+      submitted = {
+        public_key_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(1216), padding: false),
+        key_version: 2,
+        proof_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false),
+        envelopes: []
+      }
+
+      log = capture_log do
+        get key_update_path(token: raw_token)
+        post key_update_path(token: raw_token), params: submitted, as: :json
+      end
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(log).to include('Started GET "/key_update/[FILTERED]"')
+      expect(log).to include('Started POST "/key_update/[FILTERED]"')
+      expect(log).to include('"proof_b64u" => "[FILTERED]"')
+      expect(log).not_to include(raw_token)
+      expect(log).not_to include(submitted[:proof_b64u])
+      expect(log).not_to include(submitted[:public_key_b64u])
+    end
+
     it "still logs ordinary paths as they are" do
       log = capture_log { get login_path }
 

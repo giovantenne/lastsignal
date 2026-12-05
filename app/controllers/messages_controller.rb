@@ -54,7 +54,7 @@ class MessagesController < ApplicationController
 
     render json: { success: true, message_id: result.id, redirect_url: messages_path }
   rescue ActiveRecord::RecordInvalid => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    render json: { error: invalid_record_message(e) }, status: :unprocessable_entity
   rescue StandardError => e
     Rails.logger.error("Message creation failed: #{e.class}: #{e.message}")
     Rails.logger.error(e.backtrace.first(10).join("\n")) if Rails.env.development? || Rails.env.test?
@@ -108,7 +108,7 @@ class MessagesController < ApplicationController
 
     render json: { success: true, message_id: @message.id, redirect_url: message_path(@message) }
   rescue ActiveRecord::RecordInvalid => e
-    render json: { error: e.message }, status: :unprocessable_entity
+    render json: { error: invalid_record_message(e) }, status: :unprocessable_entity
   rescue StandardError => e
     Rails.logger.error("Message update failed: #{e.class}: #{e.message}")
     Rails.logger.error(e.backtrace.first(10).join("\n")) if Rails.env.development? || Rails.env.test?
@@ -131,6 +131,17 @@ class MessagesController < ApplicationController
   end
 
   private
+
+  # A recipient who updated their key while this message form was open makes
+  # the envelopes the form built unusable; the author is told what to do, and
+  # the validation message stays at the end for anyone who needs it.
+  def invalid_record_message(error)
+    record = error.record
+    return error.message unless record.is_a?(MessageRecipient) && record.errors.of_kind?(:envelope_version, :recipient_key_changed)
+
+    "The encryption key of #{record.recipient&.display_name || 'a recipient'} changed after this page was opened, " \
+      "so the message was not saved. Copy your text, reload the page and save again. (#{error.message})"
+  end
 
   def set_message
     @message = current_user.messages.find(params[:id])

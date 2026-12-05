@@ -67,5 +67,22 @@ RSpec.describe CleanupExpiredTokensJob, type: :job do
         expect(recipient.state).to eq(original_state)
       end
     end
+
+    describe "expired key update link cleanup" do
+      let(:recipient) { create(:recipient, :accepted, user: user, key_version: 1) }
+
+      it "clears links that expired before the threshold, and only those" do
+        recipient.generate_key_update_token!
+        recipient.update!(key_update_expires_at: 25.hours.ago)
+        pending_recipient = create(:recipient, :accepted, user: user, key_version: 1)
+        pending_recipient.generate_key_update_token!
+
+        described_class.new.perform
+
+        expect(recipient.reload.key_update_token_digest).to be_nil
+        expect(recipient.recipient_key.key_version).to eq(1)
+        expect(pending_recipient.reload.key_update_token_digest).to be_present
+      end
+    end
   end
 end

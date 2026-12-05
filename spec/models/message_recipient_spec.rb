@@ -104,6 +104,64 @@ RSpec.describe MessageRecipient, type: :model do
         expect(mr).to be_valid
         expect { mr.update!(delivery_delay_hours: 24) }.not_to raise_error
       end
+
+      # A recipient who moves to a new key re-wraps the envelopes in place:
+      # what is written then gets the same checks as a new row.
+      describe "an envelope changed on a stored row" do
+        let(:recipient) { create(:recipient, :accepted, key_version: 1) }
+        let!(:mr) { create(:message_recipient, recipient: recipient, message: create(:message, user: recipient.user)) }
+
+        def move_key_to_version2
+          recipient.recipient_key.update_columns(key_version: 2, public_key_b64u: b64u(1216))
+        end
+
+        it "accepts an envelope in the format of the recipient's current key" do
+          expect(mr.envelope_version).to eq(1)
+          move_key_to_version2
+          stored = MessageRecipient.find(mr.id)
+
+          stored.update!(encrypted_msg_key_b64u: b64u(1192), envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2)
+          expect(stored.reload.envelope_version).to eq(2)
+        end
+
+        it "refuses the old format, a wrong size, a wrong algorithm or bad encoding" do
+          old_envelope = mr.encrypted_msg_key_b64u
+          move_key_to_version2
+
+          [
+            { encrypted_msg_key_b64u: b64u(80) },
+            { encrypted_msg_key_b64u: b64u(80), envelope_algo: "crypto_box_seal", envelope_version: 1 },
+            { encrypted_msg_key_b64u: b64u(1191), envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2 },
+            { encrypted_msg_key_b64u: b64u(1193), envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2 },
+            { encrypted_msg_key_b64u: "#{b64u(1191)}==", envelope_algo: "xwing_xchacha20poly1305", envelope_version: 2 },
+            { encrypted_msg_key_b64u: b64u(1192), envelope_algo: "crypto_box_seal", envelope_version: 2 },
+            { encrypted_msg_key_b64u: b64u(1192), envelope_algo: "xwing_xchacha20poly1305", envelope_version: 3 }
+          ].each do |attributes|
+            stored = MessageRecipient.find(mr.id)
+            stored.assign_attributes(attributes)
+            expect(stored).not_to be_valid, "accepted #{attributes.except(:encrypted_msg_key_b64u)}"
+          end
+
+          expect(mr.reload.encrypted_msg_key_b64u).to eq(old_envelope)
+        end
+
+        it "refuses a new envelope in the format of a key the recipient no longer has" do
+          move_key_to_version2
+          stored = MessageRecipient.find(mr.id)
+
+          stored.encrypted_msg_key_b64u = b64u(80)
+          expect(stored).not_to be_valid
+          expect(stored.errors[:envelope_version]).to include("must match the recipient's key version (2)")
+        end
+
+        it "checks an envelope moved to another recipient against that recipient's key" do
+          other = create(:recipient, :accepted, user: recipient.user)
+          mr.recipient = other
+
+          expect(mr).not_to be_valid
+          expect(mr.errors[:envelope_version]).to include("must match the recipient's key version (2)")
+        end
+      end
     end
 
     describe "delivery_delay_hours validation" do

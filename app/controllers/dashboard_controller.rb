@@ -9,6 +9,7 @@ class DashboardController < ApplicationController
     @recipients_count = current_user.recipients.accepted.count
     @messages_count = current_user.messages.count
     @has_active_messages = current_user.has_active_messages?
+    @outdated_key_count = current_user.recipients.with_outdated_key.count
 
     # Legacy fallback for sessions created before secret reveal hardening.
     @show_recovery_code = session.delete(:show_recovery_code)

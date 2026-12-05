@@ -22,9 +22,9 @@
       <ul class="divide-y divide-gray-200">
         <% @recipients.each do |recipient| %>
           <li class="p-4 hover:bg-gray-50">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex-1 min-w-0">
-                <div class="flex items-center space-x-3">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <p class="text-sm font-medium text-gray-900 truncate">
                     <%= recipient.display_name %>
                   </p>
@@ -36,6 +36,9 @@
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
                       Pending
                     </span>
+                  <% end %>
+                  <% if recipient.needs_key_update? %>
+                    <span class="badge bg-orange-100 text-orange-800">Older key</span>
                   <% end %>
                 </div>
                 <p class="mt-1 text-sm text-gray-500 truncate"><%= recipient.email %></p>
@@ -55,6 +58,9 @@
                       disabled: current_user.delivered?,
                       class: "text-sm text-blue-600 hover:text-blue-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
                 <% end %>
+                <% if recipient.needs_key_update? %>
+                  <%= render "key_update_button", recipient: recipient %>
+                <% end %>
                 <%= link_to "Edit", edit_recipient_path(recipient), class: "text-sm text-gray-600 hover:text-gray-800" %>
                 <%= button_to "Remove", recipient_path(recipient),
                     method: :delete,
@@ -63,6 +69,9 @@
                     class: "text-sm text-red-600 hover:text-red-800 disabled:opacity-50 disabled:cursor-not-allowed" %>
               </div>
             </div>
+            <% if recipient.needs_key_update? %>
+              <%= render "key_update_note", recipient: recipient %>
+            <% end %>
           </li>
         <% end %>
       </ul>

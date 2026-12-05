@@ -1,5 +1,5 @@
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
-  import { encryptMessage, sealMessageKey } from 'lastsignal/crypto';
+  import { encryptMessage, sealMessageKey, wipe } from 'lastsignal/crypto';
 
   async function handleEncryptAndSave() {
     const plaintext = document.getElementById('plaintext').value;
@@ -45,24 +45,29 @@
       // a new key, so one message can carry both.
       const recipientEnvelopes = [];
 
-      for (const checkbox of checkboxes) {
-        const recipientId = checkbox.value;
+      try {
+        for (const checkbox of checkboxes) {
+          const recipientId = checkbox.value;
 
-        // Get delay days for this recipient
-        const delayInput = document.querySelector(`input.recipient-delay[data-recipient-id="${recipientId}"]`);
-        const delayDays = parseInt(delayInput?.value || 0, 10) || 0;
+          // Get delay days for this recipient
+          const delayInput = document.querySelector(`input.recipient-delay[data-recipient-id="${recipientId}"]`);
+          const delayDays = parseInt(delayInput?.value || 0, 10) || 0;
 
-        const envelope = await sealMessageKey(
-          msgKey,
-          checkbox.dataset.publicKey,
-          parseInt(checkbox.dataset.keyVersion, 10)
-        );
+          const envelope = await sealMessageKey(
+            msgKey,
+            checkbox.dataset.publicKey,
+            parseInt(checkbox.dataset.keyVersion, 10)
+          );
 
-        recipientEnvelopes.push({
-          recipient_id: recipientId,
-          ...envelope,
-          delivery_delay_days: delayDays
-        });
+          recipientEnvelopes.push({
+            recipient_id: recipientId,
+            ...envelope,
+            delivery_delay_days: delayDays
+          });
+        }
+      } finally {
+        // Every envelope is sealed: the message key is not needed any more
+        await wipe(msgKey);
       }
 
       statusText.textContent = 'Saving encrypted message...';

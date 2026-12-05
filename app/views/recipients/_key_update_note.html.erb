@@ -1,0 +1,18 @@
+<%# An accepted recipient whose key is of an older version (recipient.needs_key_update?). %>
+<p class="mt-2 text-xs text-gray-600">
+  <% unless local_assigns[:explained] %>
+    Uses an older encryption key, which only they can update with their passphrase.
+  <% end %>
+  Before you ask them, tell them to expect an email from LastSignal with a link to a page that asks
+  for their passphrase: unannounced, it would look like phishing.
+</p>
+<% if recipient.key_update_sent_at %>
+  <p class="mt-1 text-xs text-gray-500">
+    Update link sent <%= recipient.key_update_sent_at.strftime("%B %d, %Y") %>.
+    <% if recipient.key_update_valid? %>
+      It expires <%= recipient.key_update_expires_at.strftime("%B %d, %Y") %>; asking again replaces it.
+    <% else %>
+      It has expired.
+    <% end %>
+  </p>
+<% end %>

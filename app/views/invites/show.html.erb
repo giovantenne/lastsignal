@@ -121,7 +121,7 @@
 </script>
 
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
-  import { CURRENT_KEY_VERSION, deriveSeed, deriveRecipientKeypair, toBase64Url } from 'lastsignal/crypto';
+  import { CURRENT_KEY_VERSION, deriveSeed, deriveRecipientKeypair, toBase64Url, wipe } from 'lastsignal/crypto';
 
   async function handleSubmit() {
     const passphrase = document.getElementById('passphrase').value;
@@ -167,9 +167,10 @@
 
       statusText.textContent = 'Generating keypair...';
 
-      // Generate keypair from seed
+      // Generate keypair from seed; only the public key is needed from here
       const keypair = await deriveRecipientKeypair(seed, CURRENT_KEY_VERSION);
       const publicKeyB64u = await toBase64Url(keypair.publicKey);
+      await wipe(seed, keypair.privateKey);
 
       statusText.textContent = 'Registering your key...';
 

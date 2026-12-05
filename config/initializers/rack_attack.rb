@@ -58,6 +58,20 @@ class Rack::Attack
     end
   end
 
+  # Throttle key update submission by IP
+  throttle("key_update_submit/ip", limit: 10, period: 60) do |req|
+    if req.path.start_with?("/key_update/") && req.post?
+      req.ip
+    end
+  end
+
+  # Throttle key update view by IP
+  throttle("key_update_view/ip", limit: 30, period: 60) do |req|
+    if req.path.start_with?("/key_update/") && req.get?
+      req.ip
+    end
+  end
+
   # Throttle delivery page by IP
   throttle("delivery/ip", limit: 30, period: 60) do |req|
     if req.path.start_with?("/delivery/") && req.get? && !req.path.end_with?("/payload")

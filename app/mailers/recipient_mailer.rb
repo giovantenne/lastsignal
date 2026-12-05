@@ -14,6 +14,22 @@ class RecipientMailer < ApplicationMailer
     )
   end
 
+  # Asks an accepted recipient with an older key to move to the current one,
+  # on the author's request.
+  def key_update_request(recipient, raw_token)
+    @recipient = recipient
+    @sender = recipient.user
+    @key_update_url = key_update_url(token: raw_token)
+    @site_host = URI.parse(@key_update_url).host
+    @expires_in_days = AppConfig.key_update_token_ttl_days
+    @app_name = AppConfig.smtp_from_name
+
+    mail(
+      to: recipient.email,
+      subject: "#{@sender.email} asks you to update your encryption key on #{@app_name}"
+    )
+  end
+
   def delivery(recipient, raw_token, available_count, delayed_message_recipients = [])
     @recipient = recipient
     @sender = recipient.user
