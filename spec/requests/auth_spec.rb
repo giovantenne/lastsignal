@@ -193,6 +193,55 @@ RSpec.describe "Auth", type: :request do
         end
       end
 
+      # Leaving the delivered state takes the recovery code, so that reading
+      # the mailbox is not enough. Signing in must not give out a new one.
+      context "when the account is delivered and the code was never acknowledged" do
+        # The code the owner holds offline.
+        let!(:owner_code) { user.generate_recovery_code! }
+        let(:code_format) { /\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){3}\b/ }
+
+        before { user.update!(state: :delivered, delivered_at: Time.current) }
+
+        it "signs in without issuing a recovery code" do
+          expect {
+            get verify_magic_link_path(token: raw_token)
+          }.not_to change { user.reload.recovery_code_digest }
+
+          expect(session[:user_id]).to eq(user.id)
+          expect(response).to redirect_to(dashboard_path)
+        end
+
+        it "shows no recovery code, on the sign-in response or on the dashboard" do
+          get verify_magic_link_path(token: raw_token)
+          pages = [ response.body ]
+          if response.redirect?
+            follow_redirect!
+            pages << response.body
+          end
+
+          pages.each do |body|
+            expect(body).not_to include("Save Your Emergency Recovery Code")
+            expect(body.scan(code_format) - [ "XXXX-XXXX-XXXX-XXXX" ]).to be_empty
+          end
+        end
+
+        it "leaves the owner's code as the one that resets the account" do
+          get verify_magic_link_path(token: raw_token)
+
+          post reset_after_delivery_account_path, params: { recovery_code: owner_code }
+
+          expect(user.reload).to be_active
+        end
+
+        it "leaves the owner's code as the one that deletes the account" do
+          get verify_magic_link_path(token: raw_token)
+
+          expect {
+            delete account_path, params: { recovery_code: owner_code }
+          }.to change(User, :count).by(-1)
+        end
+      end
+
       it "redirects to dashboard when the recovery code was already acknowledged" do
         user.update!(recovery_code_viewed_at: Time.current)
 
