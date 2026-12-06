@@ -31,7 +31,7 @@ The author sees these recipients on the dashboard and on the recipients page ("O
 
 The page the link opens carries the salt, the KDF parameters, the passphrase hint and a challenge, and nothing that depends on the recipient's key: no public key, no envelope. The recipient types their passphrase and their browser:
 
-1. derives the seed and the version 1 keypair, and sends a proof that it holds the version 1 private key (the unlock proof). The server checks it against the public key it stores and only then returns the recipient's version 1 envelopes. A wrong passphrase is answered with the number of tries the link has left, and nothing else;
+1. derives the seed and the version 1 keypair, and sends a proof that it holds the version 1 private key (the unlock proof). The server checks it against the public key it stores and only then returns the recipient's version 1 envelopes. A wrong passphrase is answered with the number of tries the link has left, and nothing that depends on the key;
 2. derives the version 2 keypair from the same seed;
 3. opens each of their version 1 envelopes, seals the message key in a version 2 envelope, opens that again and compares;
 4. sends the version 2 public key, the new envelopes and a second proof that it holds the version 1 private key (the update proof), bound to what it sends.
