@@ -49,6 +49,15 @@ class EmergencyController < ApplicationController
 
       render :success
     else
+      # Only possible for an existing account; the response stays the same.
+      AuditLog.log(
+        action: "recovery_code_invalid",
+        user: user,
+        actor_type: "user",
+        request: request,
+        metadata: { attempted_action: "emergency_stop" }
+      )
+
       flash.now[:alert] = "Invalid email or recovery code."
       render :show, status: :unprocessable_entity
     end

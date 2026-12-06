@@ -134,10 +134,12 @@ RSpec.describe "Accounts", type: :request do
     end
 
     context "with an invalid recovery code" do
-      it "changes nothing and shows an alert" do
+      it "changes nothing, logs the failed attempt and shows an alert" do
         expect {
           post reset_after_delivery_account_path, params: { recovery_code: "WRONG-CODE-0000-0000" }
-        }.not_to change(AuditLog, :count)
+        }.to change(AuditLog, :count).by(1)
+
+        expect(AuditLog.last.action).to eq("recovery_code_invalid")
 
         expect(user.reload.state).to eq("delivered")
         expect(response).to redirect_to(dashboard_path)

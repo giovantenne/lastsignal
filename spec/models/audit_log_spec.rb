@@ -77,6 +77,15 @@ RSpec.describe AuditLog, type: :model do
       expect(log.metadata).not_to have_key("api_token")
     end
 
+    it "drops a recovery code" do
+      log = AuditLog.log(
+        action: "recovery_code_invalid",
+        user: user,
+        metadata: { attempted_action: "emergency_stop", recovery_code: "ABCD-EFGH-IJKL-MNOP" }
+      )
+      expect(log.metadata).to eq({ "attempted_action" => "emergency_stop" })
+    end
+
     context "with request" do
       let(:mock_request) { double(remote_ip: "192.168.1.1", user_agent: "TestBrowser/1.0") }
 

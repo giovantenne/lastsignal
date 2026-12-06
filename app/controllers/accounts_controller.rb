@@ -26,9 +26,12 @@ class AccountsController < ApplicationController
   # PATCH/PUT /account
   def update
     @user = current_user
+    settings_before = checkin_settings
+    trusted_contact_before = trusted_contact_settings
 
     if @user.update(account_params)
       @user.apply_checkin_setting_changes!
+      log_account_changes(settings_before, trusted_contact_before)
       flash[:notice] = "Your settings have been updated."
       redirect_to account_path
     else
@@ -44,6 +47,7 @@ class AccountsController < ApplicationController
     @user = current_user
 
     if @user.delivered? && !@user.verify_recovery_code(params[:recovery_code])
+      log_invalid_recovery_code("delete_account")
       flash[:alert] = "Invalid recovery code. Your account was not deleted."
       return redirect_to dashboard_path
     end
@@ -73,6 +77,7 @@ class AccountsController < ApplicationController
       CheckinMailer.reset_after_delivery_notice(current_user).deliver_later
       flash[:notice] = "Your account is active again. Delivery links were revoked and a new check-in cycle has started."
     else
+      log_invalid_recovery_code("reset_after_delivery")
       flash[:alert] = "Invalid recovery code. Your account was not changed."
     end
 
@@ -82,6 +87,14 @@ class AccountsController < ApplicationController
   # POST /account/regenerate_recovery_code
   def regenerate_recovery_code
     new_code = current_user.generate_recovery_code!
+
+    AuditLog.log(
+      action: "recovery_code_regenerated",
+      user: current_user,
+      actor_type: "user",
+      request: request
+    )
+
     render_recovery_code_dashboard(new_code)
   end
 
@@ -120,6 +133,93 @@ class AccountsController < ApplicationController
   end
 
   private
+
+  # The check-in settings as they take effect, in the units the account
+  # page shows. A blank setting means the default, so it is compared by the
+  # value it stands for: clearing a field set to the default changes nothing.
+  def checkin_settings
+    {
+      checkin_interval_days: hours_to_days(@user.effective_checkin_interval_hours),
+      checkin_attempts: @user.effective_checkin_attempts,
+      checkin_attempt_interval_days: hours_to_days(@user.effective_checkin_attempt_interval_hours)
+    }
+  end
+
+  # Same for the trusted contact, read from the database (nil when there is
+  # none). The form sends an empty name as "", the database may hold nil.
+  def trusted_contact_settings
+    contact = TrustedContact.find_by(user_id: @user.id)
+    return nil unless contact
+
+    {
+      id: contact.id,
+      name: contact.name.presence,
+      email: contact.email,
+      pause_duration_days: hours_to_days(contact.effective_pause_duration_hours)
+    }
+  end
+
+  def hours_to_days(hours)
+    (hours / 24.0).round
+  end
+
+  # Audit entries for what a saved account form actually changed.
+  def log_account_changes(settings_before, trusted_contact_before)
+    settings_after = checkin_settings
+    changed_settings = settings_before.filter_map do |setting, before|
+      after = settings_after[setting]
+      [ setting, { from: before, to: after } ] unless before == after
+    end.to_h
+
+    if changed_settings.any?
+      AuditLog.log(
+        action: "account_updated",
+        user: @user,
+        actor_type: "user",
+        metadata: changed_settings,
+        request: request
+      )
+    end
+
+    log_trusted_contact_change(trusted_contact_before, trusted_contact_settings)
+  end
+
+  # Only ids and the names of the changed fields: like recipients, the
+  # trusted contact's address is not kept in the audit log.
+  def log_trusted_contact_change(before, after)
+    if before.nil? && after
+      action = "trusted_contact_added"
+      metadata = { trusted_contact_id: after[:id] }
+    elsif before && after.nil?
+      action = "trusted_contact_removed"
+      metadata = { trusted_contact_id: before[:id] }
+    elsif before && after
+      changed_fields = %i[name email pause_duration_days].reject { |field| before[field] == after[field] }
+      return if changed_fields.empty?
+
+      action = "trusted_contact_changed"
+      metadata = { trusted_contact_id: after[:id], changed_fields: changed_fields.map(&:to_s) }
+      if changed_fields.include?(:pause_duration_days)
+        metadata[:pause_duration_days] = { from: before[:pause_duration_days], to: after[:pause_duration_days] }
+      end
+    else
+      return
+    end
+
+    AuditLog.log(action: action, user: @user, actor_type: "user", metadata: metadata, request: request)
+  end
+
+  # A wrong recovery code on one of the actions that ask for it. The code
+  # itself is never logged.
+  def log_invalid_recovery_code(attempted_action)
+    AuditLog.log(
+      action: "recovery_code_invalid",
+      user: current_user,
+      actor_type: "user",
+      metadata: { attempted_action: attempted_action },
+      request: request
+    )
+  end
 
   def account_params
     user_params = params.require(:user).permit(

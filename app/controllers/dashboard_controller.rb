@@ -18,6 +18,17 @@ class DashboardController < ApplicationController
   # POST /dashboard/acknowledge_recovery_code
   def acknowledge_recovery_code
     current_user.mark_recovery_code_viewed!
+
+    # Not again for a code that was already acknowledged.
+    if current_user.saved_change_to_recovery_code_viewed_at?
+      AuditLog.log(
+        action: "recovery_code_acknowledged",
+        user: current_user,
+        actor_type: "user",
+        request: request
+      )
+    end
+
     session.delete(:show_recovery_code)
     flash[:notice] = "Recovery code saved. Keep it in a safe place!"
     redirect_to dashboard_path
