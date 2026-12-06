@@ -148,6 +148,70 @@ RSpec.describe ProcessCheckinsJob, type: :job do
     end
   end
 
+  # A delivered account whose recipients have no link: the delivery job was
+  # lost, or never reached the queue.
+  describe "missed deliveries" do
+    let(:user) { create(:user, :delivered, delivered_at: 1.hour.ago) }
+    let!(:message) { create(:message, :with_recipient, user: user) }
+    let(:recipient) { user.recipients.first }
+
+    it "starts the delivery again" do
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.to have_enqueued_job(DeliverMessagesJob).with(user.id)
+    end
+
+    it "gives the recipient a link, once, however often it runs" do
+      3.times do
+        ProcessCheckinsJob.new.perform
+        perform_enqueued_jobs(only: DeliverMessagesJob)
+      end
+
+      expect(recipient.delivery_tokens.active.count).to eq(1)
+    end
+
+    it "does nothing when every recipient has a link" do
+      DeliverMessagesJob.new.perform(user.id)
+
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.not_to have_enqueued_job(DeliverMessagesJob)
+    end
+
+    it "delivers again to a recipient whose only links were revoked by an earlier reset" do
+      create(:delivery_token, recipient: recipient, revoked_at: 1.year.ago)
+
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.to have_enqueued_job(DeliverMessagesJob).with(user.id)
+    end
+
+    it "leaves a delivery that was just decided the time to run" do
+      user.update!(delivered_at: 1.minute.ago)
+
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.not_to have_enqueued_job(DeliverMessagesJob)
+    end
+
+    it "ignores recipients with no key or no message" do
+      recipient.message_recipients.destroy_all
+      create(:recipient, user: user)
+
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.not_to have_enqueued_job(DeliverMessagesJob)
+    end
+
+    it "ignores accounts that are not delivered" do
+      user.update!(state: :active, delivered_at: nil)
+
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.not_to have_enqueued_job(DeliverMessagesJob)
+    end
+  end
+
   describe "trusted contact pings" do
     let!(:user_cooldown) { create(:user, :in_cooldown, cooldown_warning_sent_at: 1.hour.ago) }
     let!(:contact) { create(:trusted_contact, user: user_cooldown) }

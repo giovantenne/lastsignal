@@ -21,18 +21,23 @@ class DeliverMessagesJob < ApplicationJob
 
       next if message_recipients.empty?
 
-      # Idempotency: skip if this recipient already has an active delivery token
-      # (prevents duplicate emails on job retry)
-      next if recipient.delivery_tokens.active.exists?
-
       available_count = message_recipients.count(&:available?)
       delayed_mrs = message_recipients.reject(&:available?)
 
-      # Generate delivery token
-      delivery_token, raw_token = DeliveryToken.generate_for(recipient)
+      # One link per recipient: skip whoever already has an active one. The
+      # check and the new link are one locked step, so a retry of this job,
+      # or a second run started by ProcessCheckinsJob, sends nothing twice.
+      sent = recipient.with_lock do
+        next false if recipient.delivery_tokens.active.exists?
 
-      # Send delivery email with delay info
-      RecipientMailer.delivery(recipient, raw_token, available_count, delayed_mrs).deliver_later
+        _delivery_token, raw_token = DeliveryToken.generate_for(recipient)
+
+        # Send delivery email with delay info
+        RecipientMailer.delivery(recipient, raw_token, available_count, delayed_mrs).deliver_later
+        true
+      end
+
+      next unless sent
 
       safe_audit_log(
         action: "recipient_delivery_sent",

@@ -295,6 +295,43 @@ RSpec.describe User, type: :model do
       end
     end
 
+    # A request loads the user, delivery is decided meanwhile, and the request
+    # then writes. It must not write the account out of the delivered state.
+    describe "state changes on a copy loaded before delivery" do
+      let(:user) { create(:user, :in_cooldown) }
+      let(:stale) { User.find(user.id) }
+
+      before do
+        stale
+        user.mark_delivered!
+      end
+
+      it "does not count a check-in" do
+        stale.confirm_checkin!
+
+        expect(user.reload).to be_delivered
+        expect(user.delivered_at).to be_present
+      end
+
+      it "does not pause" do
+        stale.pause!
+
+        expect(user.reload).to be_delivered
+      end
+
+      it "does not stop in an emergency" do
+        stale.emergency_stop!
+
+        expect(user.reload).to be_delivered
+      end
+
+      it "does not accept an external check-in" do
+        stale.accept_external_checkin!
+
+        expect(user.reload).to be_delivered
+      end
+    end
+
     describe "#generate_external_checkin_token!" do
       it "returns a token and stores only its digest" do
         user = create(:user)
