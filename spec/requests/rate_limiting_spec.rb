@@ -78,6 +78,7 @@ RSpec.describe "Rate limiting", type: :request do
       "a check-in" => [ 20, :post, "/checkin/confirm/%s" ],
       "an invite acceptance" => [ 10, :post, "/invites/%s" ],
       "a key update" => [ 10, :post, "/key_update/%s" ],
+      "a key update unlock" => [ 10, :post, "/key_update/%s/unlock" ],
       "a trusted contact confirmation" => [ 10, :post, "/trusted_contact/%s/confirm" ],
       "a keep-alive" => [ AppConfig.rate_limit_external_checkin_per_ip, :post, "/webhooks/keepalive" ],
       "an emergency stop" => [ 5, :post, "/emergency" ],
@@ -93,6 +94,24 @@ RSpec.describe "Rate limiting", type: :request do
           expect_throttled("#{verb.upcase} #{spelling}") { send(verb, spelling) }
         end
       end
+    end
+
+    # Each unlock is a passphrase guess: its limit runs over five minutes,
+    # and apart from the update's, which a page that unlocked still needs.
+    it "counts key update unlocks over five minutes, apart from key updates" do
+      unlock_path = "/key_update/#{token}/unlock"
+      # At the start of a window, which is what the throttle counts in.
+      travel_to Time.zone.at((Time.current.to_i / 300 + 1) * 300)
+      use_up(10) { post unlock_path }
+
+      travel 299.seconds
+      expect_throttled("POST #{unlock_path}") { post unlock_path }
+      post "/key_update/#{token}"
+      expect(response).to have_http_status(:not_found)
+
+      travel 2.seconds
+      post unlock_path
+      expect(response).to have_http_status(:not_found)
     end
 
     it "limits magic links per email address, however the path is spelled" do

@@ -78,6 +78,8 @@ Rails.application.routes.draw do
   scope :key_update do
     get  ":token", to: "key_updates#show", as: :key_update
     post ":token", to: "key_updates#update"
+    # The envelopes, once the page proves the passphrase
+    post ":token/unlock", to: "key_updates#unlock", as: :unlock_key_update
   end
 
   # ============================================================================

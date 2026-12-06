@@ -3,9 +3,9 @@
 require "rails_helper"
 
 # A recipient who accepted before version 2 keys moves to one on the key
-# update page: their browser derives both keys from the passphrase, opens
-# every version 1 envelope and seals its message key again for the version 2
-# key. These run the page in headless Chrome with the vendored libsodium.js,
+# update page: their browser derives both keys from the passphrase, proves
+# the old one to the server to get the envelopes, opens every version 1
+# envelope and seals its message key again for the version 2 key. These run the page in headless Chrome with the vendored libsodium.js,
 # the production content security policy and the production Argon2id
 # parameters, and check what got stored and that it still decrypts.
 RSpec.describe "Recipient key update", type: :system do
@@ -73,21 +73,77 @@ RSpec.describe "Recipient key update", type: :system do
     end
   end
 
-  it "refuses a wrong passphrase without sending anything, then accepts the right one" do
+  # The page has nothing to compare the passphrase with: the server answers
+  # the proof made with it, and the page gets no envelope.
+  it "refuses a wrong passphrase on the server's answer, sending only the proof, then accepts the right one" do
     data, _stored_author, carla = load_stored_message("v1_crypto_box_seal")
     before = stored_key_and_envelopes(carla)
 
     open_key_update(carla.generate_key_update_token!)
     submit_key_update(passphrase: "not the passphrase, but long")
-    expect_key_update_refused("That passphrase does not match your key. Check it and try again.")
+    expect_key_update_refused("That passphrase does not match your key. Check it and try again: this link allows 4 more tries.")
 
+    unlock = key_update_unlocks.sole
+    expect(JSON.parse(unlock.request.body).keys).to eq([ "proof_b64u" ])
+    expect(unlock.request.body).not_to include("not the passphrase")
+    expect(unlock.response.status).to eq(422)
     expect(key_update_submissions).to be_empty
     expect(stored_key_and_envelopes(carla)).to eq(before)
+    expect(carla.key_update_failed_attempts).to eq(1)
     expect(carla.key_update_valid?).to be(true)
 
     submit_key_update(passphrase: data.fetch("passphrase"))
     expect_key_updated
+    expect(page).to have_field("passphrase", with: "", visible: :all)
+    expect(key_update_unlocks.size).to eq(2)
     expect(key_update_submissions.size).to eq(1)
+    expect_version2_only(carla, envelopes: 1)
+  end
+
+  # Five wrong passphrases on one link, wherever they come from, and the
+  # link no longer works: the author has to send a new one.
+  it "locks the link after too many wrong passphrases, until the author sends a new one" do
+    data, stored_author, carla = load_stored_message("v1_crypto_box_seal")
+    before = stored_key_and_envelopes(carla)
+    raw_token = carla.generate_key_update_token!
+
+    open_key_update(raw_token)
+    [ "4 more tries", "3 more tries", "2 more tries", "one more try" ].each_with_index do |left, n|
+      submit_key_update(passphrase: "wrong passphrase number #{n}")
+      expect_key_update_refused("That passphrase does not match your key. Check it and try again: this link allows #{left}.")
+    end
+
+    submit_key_update(passphrase: "wrong passphrase number 4")
+    expect(page).to have_css(
+      "#error-message",
+      text: "That passphrase does not match your key, and this link allows no more tries, so it no longer works. " \
+            "Nothing was changed. Ask #{stored_author.email} to send you a new link."
+    )
+    expect(page).to have_no_button("Update My Key")
+    expect(page).to have_field("passphrase", disabled: true, with: "")
+    expect_no_csp_violations
+
+    expect(key_update_unlocks.size).to eq(5)
+    expect(key_update_submissions).to be_empty
+    expect(stored_key_and_envelopes(carla)).to eq(before)
+    expect(AuditLog.for_action("key_update_link_locked").sole.user_id).to eq(stored_author.id)
+
+    # Opened again, even with the right passphrase at hand.
+    visit key_update_path(token: raw_token)
+    expect(page).to have_text("This link no longer works because a wrong passphrase was entered too many times. " \
+                              "Ask the sender to send you a new one.")
+    expect(page).to have_no_button("Update My Key")
+
+    # The author sees it and asks again (past the wait between two links).
+    carla.update_columns(key_update_sent_at: 1.hour.ago)
+    sign_in_through_browser(stored_author)
+    visit recipients_path
+    expect(page).to have_text("It stopped working after too many wrong passphrases; asking again sends a new one.")
+    new_token = ask_for_key_update(carla)
+
+    open_key_update(new_token)
+    submit_key_update(passphrase: data.fetch("passphrase"))
+    expect_key_updated
     expect_version2_only(carla, envelopes: 1)
   end
 
@@ -175,14 +231,42 @@ RSpec.describe "Recipient key update", type: :system do
     expect_decrypted_messages("The old message, edited.", "A new message.")
   end
 
-  # The author saves a message to the recipient while the page is open: the
-  # page re-wraps what it was given, which is no longer what is stored.
-  it "refuses envelopes the author replaced meanwhile, and works after a reload" do
+  # The page gets the envelopes when the passphrase is proven, so a message
+  # saved before that is re-wrapped as it is stored then.
+  it "moves a message the author saved after the page was opened" do
+    data, stored_author, carla = load_stored_message("v1_crypto_box_seal")
+    message = carla.messages.sole
+
+    open_key_update(carla.generate_key_update_token!)
+
+    using_session(:author) do
+      sign_in_through_browser(stored_author)
+      edit_message(message, plaintext: "Edited while the page was open.")
+    end
+    expect(stored_key_and_envelopes(carla)[:envelopes].sole["envelope_version"]).to eq(1)
+
+    submit_key_update(passphrase: data.fetch("passphrase"))
+    expect_key_updated
+    expect_version2_only(carla, envelopes: 1)
+
+    open_delivery(deliver_messages(stored_author).fetch(carla.email))
+    decrypt_delivery(passphrase: data.fetch("passphrase"))
+    expect_decrypted_messages("Edited while the page was open.")
+  end
+
+  # The author saves a message to the recipient between the unlock and the
+  # update: the page re-wraps what it was given, which is no longer what is
+  # stored.
+  it "refuses envelopes the author replaced after the unlock, and works after a reload" do
     data, stored_author, carla = load_stored_message("v1_crypto_box_seal")
     message = carla.messages.sole
     raw_token = carla.generate_key_update_token!
 
     open_key_update(raw_token)
+    hold_key_update_submission
+    submit_key_update(passphrase: data.fetch("passphrase"))
+    expect(page).to have_text("Saving your new key...")
+    expect(key_update_unlocks.sole.response.status).to eq(200)
 
     using_session(:author) do
       sign_in_through_browser(stored_author)
@@ -191,7 +275,7 @@ RSpec.describe "Recipient key update", type: :system do
     edited = stored_key_and_envelopes(carla)
     expect(edited[:envelopes].sole["envelope_version"]).to eq(1)
 
-    submit_key_update(passphrase: data.fetch("passphrase"))
+    release_key_update_submission
     expect_key_update_refused("Your messages changed while this page was open. Please reload the page and enter your passphrase again.")
     expect(stored_key_and_envelopes(carla)).to eq(edited)
     expect(carla.key_update_valid?).to be(true)

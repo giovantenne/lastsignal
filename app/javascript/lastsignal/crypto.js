@@ -33,11 +33,19 @@
 //                   the key update page: the same passphrase and salt give
 //                   both keys, each version 1 envelope is opened and its
 //                   message key sealed again in a version 2 envelope.
-//                   The page also proves to the server that it holds the
-//                   version 1 private key, so the link alone cannot replace
-//                   a recipient's key, and binds the proof to exactly what
-//                   it submits, so a captured request cannot be replayed
-//                   with other envelopes:
+//                   The page proves to the server twice that it holds the
+//                   version 1 private key. First to get the envelopes: the
+//                   page is served without the public key or any
+//                   envelope, so whoever holds the link has nothing to test
+//                   passphrase guesses against, and the server counts the
+//                   wrong ones:
+//                     unlock = SHA-256("lastsignal:key-update-unlock:v1"
+//                                      || challenge (32) || v1 pk (32)
+//                                      || X25519(v1 sk, challenge))
+//                   Then with what it submits, so the link alone cannot
+//                   replace a recipient's key, and bound to exactly that,
+//                   so a captured request cannot be replayed with other
+//                   envelopes:
 //                     proof = SHA-256("lastsignal:key-update-proof:v2"
 //                                     || challenge (32) || v1 pk (32)
 //                                     || v2 pk (1216) || envelopes (32)
@@ -54,7 +62,11 @@
 //                   keeps the private half of (app/models/key_update_proof.rb).
 //                   The server can compute the same shared secret from the
 //                   stored version 1 public key, so it learns nothing it
-//                   could not compute before.
+//                   could not compute before. The two contexts differ, so
+//                   neither proof can stand in for the other. Either one,
+//                   with the salt and the challenge, lets its holder test
+//                   passphrase guesses: they go only to the server, and are
+//                   never logged.
 //
 // Version 2 uses the X-Wing functions by name rather than the generic
 // crypto_kem_* ones, which are X-Wing today: the stored format must not follow
@@ -304,6 +316,7 @@ export async function rewrapEnvelopeV1ToV2(stored, v1Keypair, v2Keypair) {
 }
 
 const KEY_UPDATE_PROOF_CONTEXT = "lastsignal:key-update-proof:v2";
+const KEY_UPDATE_UNLOCK_CONTEXT = "lastsignal:key-update-unlock:v1";
 const V1_ENVELOPE_BYTES = 80; // crypto_box_SEALBYTES (48) + 32-byte message key
 
 function concatBytes(parts) {
@@ -338,6 +351,26 @@ async function keyUpdateEnvelopesDigest(envelopes) {
     parts.push(uint64BigEndian(envelope.id), previous, current);
   }
   return sodium.crypto_hash_sha256(concatBytes(parts));
+}
+
+// Proof that this browser holds the version 1 private key, for the server
+// to hand over the envelopes (see "Key update" above). Returns it base64url.
+export async function proveKeyUnlockV1(v1Keypair, challengeB64u) {
+  await sodium.ready;
+  if (v1Keypair.keyVersion !== 1) throw new Error("Not a version 1 keypair");
+
+  const challenge = await fromBase64Url(challengeB64u);
+  // Throws on a challenge that gives an all-zero secret (a low-order point).
+  const shared = sodium.crypto_scalarmult(v1Keypair.privateKey, challenge);
+  const transcript = concatBytes([
+    sodium.from_string(KEY_UPDATE_UNLOCK_CONTEXT), challenge, v1Keypair.publicKey, shared
+  ]);
+  try {
+    return await toBase64Url(sodium.crypto_hash_sha256(transcript));
+  } finally {
+    sodium.memzero(shared);
+    sodium.memzero(transcript);
+  }
 }
 
 // Proof that this browser holds the version 1 private key, bound to the

@@ -197,6 +197,20 @@ RSpec.describe "Asking recipients to update their key", type: :request do
       end
     end
 
+    it "shows a link locked by wrong passphrases, and that asking again sends a new one" do
+      outdated.generate_key_update_token!
+      outdated.update_columns(key_update_failed_attempts: Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS)
+
+      get recipients_path
+      expect(response.body).to include("It stopped working after too many wrong passphrases; asking again sends a new one.")
+
+      travel(RecipientsController::SEND_COOLDOWN + 1.second) do
+        post request_key_update_recipient_path(outdated)
+        expect(outdated.reload.key_update_valid?).to be(true)
+        expect(outdated.key_update_failed_attempts).to eq(0)
+      end
+    end
+
     it "disables the action while the account is delivered" do
       user.update!(state: :delivered, delivered_at: Time.current)
 

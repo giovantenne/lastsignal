@@ -88,27 +88,31 @@
         If you cannot remember your passphrase, leave this page: nothing changes. Tell <%= @sender_email %>,
         because you need it to read their messages.
       </li>
+      <li>
+        After <%= Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS %> wrong passphrases this link stops working,
+        and <%= @sender_email %> has to send you a new one.
+      </li>
     </ul>
   </section>
 </div>
 
-<!-- Hidden data for JS: the recipient's key and envelopes, never a message -->
+<!-- Hidden data for JS: what derives the key from the passphrase, nothing that depends on the key -->
 <script id="key-update-data" type="application/json">
 <%= raw({
+  unlock_url: unlock_key_update_path(token: params[:token]),
   submit_url: key_update_path(token: params[:token]),
   sender_email: @sender_email,
   kdf_salt_b64u: @recipient_key.kdf_salt_b64u,
   kdf_params: @recipient_key.kdf_params,
   key_version: @recipient_key.key_version,
-  public_key_b64u: @recipient_key.public_key_b64u,
-  challenge_b64u: @challenge_b64u,
-  envelopes: @envelopes
+  challenge_b64u: @challenge_b64u
 }.to_json) %>
 </script>
 
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
   import {
-    ready, deriveSeed, deriveRecipientKeypair, rewrapEnvelopeV1ToV2, proveKeyPossessionV1, toBase64Url, wipe
+    ready, deriveSeed, deriveRecipientKeypair, rewrapEnvelopeV1ToV2, proveKeyUnlockV1, proveKeyPossessionV1,
+    toBase64Url, wipe
   } from 'lastsignal/crypto';
 
   const data = JSON.parse(document.getElementById('key-update-data').textContent);
@@ -132,9 +136,49 @@
     updateBtn.disabled = false;
   };
 
-  // Every step runs in the browser, and the first failure stops everything:
-  // nothing is sent unless the passphrase gives the stored key and every
-  // envelope opens with it and again, re-wrapped, with the new key.
+  // The link will not work again: no more tries from this page.
+  const showLocked = (message) => {
+    showError(message);
+    passphraseInput.value = '';
+    passphraseInput.disabled = true;
+    updateBtn.disabled = true;
+    updateBtn.classList.add('hidden');
+  };
+
+  const showSuccess = () => {
+    passphraseInput.value = '';
+    formEl.classList.add('hidden');
+    successEl.classList.remove('hidden');
+  };
+
+  // A refused request: locked says the link will not work again.
+  const showRefusal = (result, fallback) => {
+    if (result.locked) {
+      showLocked(result.error || fallback);
+    } else {
+      showError(result.error || fallback);
+    }
+  };
+
+  const postJson = async (url, body) => {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': csrfToken
+      },
+      body: JSON.stringify(body)
+    });
+    const result = await response.json().catch(() => ({}));
+    return { response, result };
+  };
+
+  // Every step runs in the browser, and the first failure stops everything.
+  // The page has nothing to check the passphrase against: the server checks
+  // the proof made with it, and only then gives the envelopes. Nothing is
+  // stored unless every envelope opens with the old key and again,
+  // re-wrapped, with the new one.
   async function handleUpdate() {
     const passphrase = passphraseInput.value;
     errorEl.classList.add('hidden');
@@ -163,17 +207,26 @@
       seed = await deriveSeed(passphrase, data.kdf_salt_b64u, data.kdf_params);
       oldKeypair = await deriveRecipientKeypair(seed, 1);
 
-      if (await toBase64Url(oldKeypair.publicKey) !== data.public_key_b64u) {
-        showError('That passphrase does not match your key. Check it and try again.');
+      const unlock = await postJson(data.unlock_url, {
+        proof_b64u: await proveKeyUnlockV1(oldKeypair, data.challenge_b64u)
+      });
+      if (!unlock.response.ok) {
+        showRefusal(unlock.result, 'Your passphrase could not be checked. Please try again.');
         return;
       }
+      // Updated already, from another tab or an earlier visit.
+      if (unlock.result.already_updated) {
+        showSuccess();
+        return;
+      }
+      if (!Array.isArray(unlock.result.envelopes)) throw new Error('Unexpected answer to the unlock request');
 
       setStatus('Making your new key...');
       newKeypair = await deriveRecipientKeypair(seed, 2);
 
       setStatus('Moving your messages to the new key...');
       const envelopes = [];
-      for (const stored of data.envelopes) {
+      for (const stored of unlock.result.envelopes) {
         let rewrapped;
         try {
           rewrapped = await rewrapEnvelopeV1ToV2(stored, oldKeypair, newKeypair);
@@ -193,30 +246,19 @@
       const proof = await proveKeyPossessionV1(oldKeypair, data.challenge_b64u, newKeypair.publicKey, envelopes);
 
       setStatus('Saving your new key...');
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
-      const response = await fetch(data.submit_url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfToken
-        },
-        body: JSON.stringify({
-          public_key_b64u: await toBase64Url(newKeypair.publicKey),
-          key_version: newKeypair.keyVersion,
-          proof_b64u: proof,
-          envelopes: envelopes
-        })
+      const submitted = await postJson(data.submit_url, {
+        public_key_b64u: await toBase64Url(newKeypair.publicKey),
+        key_version: newKeypair.keyVersion,
+        proof_b64u: proof,
+        envelopes: envelopes
       });
-      const result = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
-        showError(result.error || 'We could not confirm that your key was updated. Reload this page to check.');
+      if (!submitted.response.ok) {
+        showRefusal(submitted.result, 'We could not confirm that your key was updated. Reload this page to check.');
         return;
       }
 
-      passphraseInput.value = '';
-      formEl.classList.add('hidden');
-      successEl.classList.remove('hidden');
+      showSuccess();
     } catch (error) {
       console.error('Key update error:', error);
       // Also reached when the answer to a submission that was applied is lost.
@@ -228,3 +270,4 @@
 
   updateBtn.addEventListener('click', handleUpdate);
 </script>
+

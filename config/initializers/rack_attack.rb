@@ -82,7 +82,19 @@ class Rack::Attack
 
   # Throttle key update submission by IP
   throttle("key_update_submit/ip", limit: 10, period: 60) do |req|
-    if req.routed_path.start_with?("/key_update/") && req.post?
+    if req.routed_path.start_with?("/key_update/") && req.post? && !req.routed_path.end_with?("/unlock")
+      req.ip
+    end
+  end
+
+  # Throttle key update unlock by IP (each attempt is a passphrase guess).
+  # Every link also locks after a few wrong passphrases, whatever the IP
+  # (Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS); this limits guesses across
+  # links. Each try costs the browser seconds of Argon2id, and a reload
+  # after the author saved a message needs another one: 10 in 5 minutes
+  # leaves a person room.
+  throttle("key_update_unlock/ip", limit: 10, period: 300) do |req|
+    if req.routed_path.start_with?("/key_update/") && req.routed_path.end_with?("/unlock") && req.post?
       req.ip
     end
   end

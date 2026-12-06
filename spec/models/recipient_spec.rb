@@ -162,6 +162,107 @@ RSpec.describe Recipient, type: :model do
       expect(Recipient.find_by_key_update_token("invalid")).to be_nil
       expect(recipient.key_update_token_current?(nil)).to be(false)
     end
+
+    it "is not valid once locked, and a new link starts again from zero" do
+      recipient.generate_key_update_token!
+      recipient.update_columns(key_update_failed_attempts: Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS - 1)
+      expect(recipient.key_update_valid?).to be(true)
+      expect(recipient.key_update_attempts_left).to eq(1)
+
+      recipient.update_columns(key_update_failed_attempts: Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS)
+      expect(recipient).to be_key_update_locked
+      expect(recipient.key_update_valid?).to be(false)
+      expect(recipient.key_update_attempts_left).to eq(0)
+
+      recipient.generate_key_update_token!
+      expect(recipient.reload.key_update_failed_attempts).to eq(0)
+      expect(recipient.key_update_valid?).to be(true)
+    end
+
+    it "forgets the count with the link when the email changes" do
+      recipient.generate_key_update_token!
+      recipient.update_columns(key_update_failed_attempts: 3)
+
+      recipient.update!(email: "new@example.com")
+
+      expect(recipient.reload.key_update_failed_attempts).to eq(0)
+    end
+  end
+
+  # The request side, hostile requests and races included, is in
+  # spec/requests/key_updates_spec.rb.
+  describe "#unlock_key_update!" do
+    let(:private_key) { OpenSSL::PKey.generate_key("X25519") }
+    let(:recipient) do
+      create(:recipient, :accepted, key_version: 1).tap do |recipient|
+        recipient.recipient_key.update_columns(
+          public_key_b64u: Base64.urlsafe_encode64(private_key.raw_public_key, padding: false)
+        )
+      end
+    end
+    let!(:envelope) { create(:message_recipient, recipient: recipient, message: create(:message, user: recipient.user)) }
+    let!(:raw_token) { recipient.generate_key_update_token! }
+
+    def unlock_proof(private_key: self.private_key)
+      challenge = Base64.urlsafe_decode64(KeyUpdateProof.challenge_b64u(recipient.reload.key_update_token_digest))
+      shared = private_key.derive(OpenSSL::PKey.new_raw_public_key("X25519", challenge))
+      Base64.urlsafe_encode64(
+        OpenSSL::Digest::SHA256.digest("lastsignal:key-update-unlock:v1".b + challenge + private_key.raw_public_key + shared),
+        padding: false
+      )
+    end
+
+    def wrong_proof
+      unlock_proof(private_key: OpenSSL::PKey.generate_key("X25519"))
+    end
+
+    def refusal
+      yield
+      nil
+    rescue Recipient::KeyUpdateRefused => e
+      [ e.reason, e.attempts_left ]
+    end
+
+    it "returns the envelopes for the right proof, and leaves the count alone" do
+      recipient.update_columns(key_update_failed_attempts: 2)
+
+      expect(recipient.unlock_key_update!(raw_token: raw_token, proof_b64u: unlock_proof)).to eq([ envelope ])
+      expect(recipient.reload.key_update_failed_attempts).to eq(2)
+    end
+
+    it "counts each wrong proof, then refuses everything, the right proof included" do
+      attempts = Array.new(Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS) do
+        refusal { recipient.unlock_key_update!(raw_token: raw_token, proof_b64u: wrong_proof) }
+      end
+
+      expect(attempts).to eq([ [ :unlock_invalid, 4 ], [ :unlock_invalid, 3 ], [ :unlock_invalid, 2 ],
+                               [ :unlock_invalid, 1 ], [ :unlock_invalid, 0 ] ])
+      expect(refusal { recipient.unlock_key_update!(raw_token: raw_token, proof_b64u: unlock_proof) })
+        .to eq([ :link_locked, nil ])
+      expect(recipient.reload.key_update_failed_attempts).to eq(Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS)
+    end
+
+    it "judges by the count stored when it runs, not by the one it was loaded with" do
+      stale = Recipient.find(recipient.id)
+      recipient.update_columns(key_update_failed_attempts: Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS)
+
+      expect(stale.key_update_failed_attempts).to eq(0)
+      expect(refusal { stale.unlock_key_update!(raw_token: raw_token, proof_b64u: unlock_proof) }).to eq([ :link_locked, nil ])
+    end
+
+    it "counts a refused update proof as a wrong passphrase" do
+      update = {
+        raw_token: raw_token, key_version: 2, proof_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false),
+        public_key_b64u: Base64.urlsafe_encode64(SecureRandom.random_bytes(1216), padding: false), envelopes: []
+      }
+
+      expect(refusal { recipient.apply_key_update!(**update) }).to eq([ :proof_invalid, 4 ])
+      expect(recipient.reload.key_update_failed_attempts).to eq(1)
+
+      recipient.update_columns(key_update_failed_attempts: Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS)
+      expect(refusal { recipient.apply_key_update!(**update) }).to eq([ :link_locked, nil ])
+      expect(recipient.reload.recipient_key.key_version).to eq(1)
+    end
   end
 
   describe "#generate_invite_token!" do
