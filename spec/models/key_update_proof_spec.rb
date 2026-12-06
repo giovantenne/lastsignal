@@ -122,4 +122,64 @@ RSpec.describe KeyUpdateProof do
       expect(valid?(random_b64u(32), old_public_key_b64u: b64u(low_order_point.b))).to be(false)
     end
   end
+
+  describe "the unlock proof" do
+    # SHA-256("lastsignal:key-update-unlock:v1" || challenge || v1 pk ||
+    # X25519(v1 sk, challenge)), written out from the documented layout.
+    def unlock_proof(private_key: self.private_key, token_digest: self.token_digest,
+                     context: "lastsignal:key-update-unlock:v1")
+      challenge = Base64.urlsafe_decode64(described_class.challenge_b64u(token_digest))
+      shared = private_key.derive(OpenSSL::PKey.new_raw_public_key("X25519", challenge))
+      b64u(OpenSSL::Digest::SHA256.digest(context.b + challenge + private_key.raw_public_key + shared))
+    end
+
+    def unlock_valid?(proof_b64u, old_public_key_b64u: self.old_public_key_b64u, token_digest: self.token_digest)
+      described_class.unlock_valid?(
+        token_digest: token_digest, old_public_key_b64u: old_public_key_b64u, proof_b64u: proof_b64u
+      )
+    end
+
+    it "accepts the proof of the holder of the old private key" do
+      expect(unlock_valid?(unlock_proof)).to be(true)
+    end
+
+    it "is the same for every attempt on a link, and different on another link" do
+      expect(unlock_proof).to eq(unlock_proof)
+      expect(unlock_proof(token_digest: Digest::SHA256.hexdigest("other"))).not_to eq(unlock_proof)
+    end
+
+    it "refuses a proof by another key, or for another link" do
+      expect(unlock_valid?(unlock_proof(private_key: OpenSSL::PKey.generate_key("X25519")))).to be(false)
+      expect(unlock_valid?(unlock_proof(token_digest: Digest::SHA256.hexdigest("other")))).to be(false)
+      expect(unlock_valid?(unlock_proof, token_digest: nil)).to be(false)
+    end
+
+    it "refuses an update proof as an unlock proof, and an unlock proof as an update proof" do
+      expect(valid?(proof)).to be(true)
+      expect(unlock_valid?(unlock_proof)).to be(true)
+
+      expect(unlock_valid?(proof)).to be(false)
+      expect(unlock_valid?(proof(envelopes: []))).to be(false)
+      expect(valid?(unlock_proof)).to be(false)
+      expect(valid?(unlock_proof, envelopes: [])).to be(false)
+    end
+
+    it "refuses a hash over the same values under the update context" do
+      expect(unlock_valid?(unlock_proof(context: "lastsignal:key-update-proof:v2"))).to be(false)
+    end
+
+    it "refuses malformed input" do
+      [ nil, "", "#{unlock_proof}=", unlock_proof[0..-2], b64u(Base64.urlsafe_decode64(unlock_proof) + "\x00"), 7 ].each do |malformed|
+        expect(unlock_valid?(malformed)).to be(false), malformed.inspect
+      end
+      expect(unlock_valid?(unlock_proof, old_public_key_b64u: random_b64u(1216))).to be(false)
+      expect(unlock_valid?(unlock_proof, old_public_key_b64u: nil)).to be(false)
+    end
+
+    it "refuses an old public key that is a low-order point" do
+      [ "\x00" * 32, "\x01" + ("\x00" * 31) ].each do |low_order_point|
+        expect(unlock_valid?(random_b64u(32), old_public_key_b64u: b64u(low_order_point.b))).to be(false)
+      end
+    end
+  end
 end

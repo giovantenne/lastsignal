@@ -30,12 +30,22 @@ class Recipient < ApplicationRecord
     with_keys.where(recipient_keys: { key_version: ...RecipientKey::CURRENT_KEY_VERSION })
   }
 
-  # Why a key update was refused, for the page to explain.
-  class KeyUpdateRefused < StandardError
-    attr_reader :reason
+  # Wrong passphrases a key update link takes before it stops working
+  # (key_update_locked?). The page that the link opens gives nothing to test
+  # a passphrase against, so the server is the one that tells a wrong one
+  # apart, and each guess is one of these. A person who mistypes has room
+  # for a few tries; someone who only has the link gets five guesses per
+  # link the author sends.
+  KEY_UPDATE_MAX_FAILED_ATTEMPTS = 5
 
-    def initialize(reason)
+  # Why a key update was refused, for the page to explain. attempts_left is
+  # set when a proof was refused and counted: how many more the link takes.
+  class KeyUpdateRefused < StandardError
+    attr_reader :reason, :attempts_left
+
+    def initialize(reason, attempts_left: nil)
       @reason = reason
+      @attempts_left = attempts_left
       super(reason.to_s)
     end
   end
@@ -104,10 +114,10 @@ class Recipient < ApplicationRecord
     accepted? && recipient_key.present? && recipient_key.key_version < RecipientKey::CURRENT_KEY_VERSION
   end
 
-  # Returns the raw token for the email. A new link replaces the previous one.
-  # Without the recipient's own validations: nothing they check changes
-  # here, and an email or hint that today's rules would refuse must not
-  # keep the recipient on the old key.
+  # Returns the raw token for the email. A new link replaces the previous one
+  # and starts again with every try. Without the recipient's own
+  # validations: nothing they check changes here, and an email or hint that
+  # today's rules would refuse must not keep the recipient on the old key.
   def generate_key_update_token!
     raw_token = SecureRandom.urlsafe_base64(32)
     now = Time.current
@@ -116,6 +126,7 @@ class Recipient < ApplicationRecord
       key_update_token_digest: self.class.digest(raw_token),
       key_update_sent_at: now,
       key_update_expires_at: now + AppConfig.key_update_token_ttl_days.days,
+      key_update_failed_attempts: 0,
       updated_at: now
     )
 
@@ -132,7 +143,17 @@ class Recipient < ApplicationRecord
     needs_key_update? &&
       key_update_token_digest.present? &&
       key_update_expires_at.present? &&
-      key_update_expires_at > Time.current
+      key_update_expires_at > Time.current &&
+      !key_update_locked?
+  end
+
+  # The current link took too many wrong passphrases: only a new one works.
+  def key_update_locked?
+    key_update_failed_attempts >= KEY_UPDATE_MAX_FAILED_ATTEMPTS
+  end
+
+  def key_update_attempts_left
+    [ KEY_UPDATE_MAX_FAILED_ATTEMPTS - key_update_failed_attempts, 0 ].max
   end
 
   def key_update_token_current?(raw_token)
@@ -144,6 +165,40 @@ class Recipient < ApplicationRecord
   # The envelopes the key update page re-wraps: every one the recipient has.
   def key_update_envelopes
     message_recipients.order(:id)
+  end
+
+  # Checks the unlock proof (KeyUpdateProof.unlock_valid?) and returns the
+  # envelopes the page is to re-wrap, the first thing the page gets that
+  # depends on the recipient's key. Raises KeyUpdateRefused.
+  #
+  # A refused proof is a wrong passphrase, and is counted. The check and the
+  # count happen in one transaction, after the lock and on what is stored
+  # then (as in apply_key_update!, SQLite's write lock serialises them), so
+  # attempts sent in parallel are counted one after the other and none is
+  # checked once the link is locked. A proof that verifies changes nothing:
+  # it neither uses up a try, so the recipient can reload the page and
+  # unlock again, nor gives tries back, so a link takes at most
+  # KEY_UPDATE_MAX_FAILED_ATTEMPTS wrong passphrases in all.
+  def unlock_key_update!(raw_token:, proof_b64u:)
+    attempts_left = nil
+    envelopes = transaction do
+      lock!
+      check_key_update_link!(raw_token)
+
+      proven = KeyUpdateProof.unlock_valid?(
+        token_digest: key_update_token_digest,
+        old_public_key_b64u: recipient_key.public_key_b64u,
+        proof_b64u: proof_b64u
+      )
+      # Returns normally, so the count is committed.
+      next key_update_envelopes.to_a if proven
+
+      attempts_left = count_failed_key_update_attempt!
+      nil
+    end
+    raise KeyUpdateRefused.new(:unlock_invalid, attempts_left: attempts_left) if envelopes.nil?
+
+    envelopes
   end
 
   # Moves the recipient to the key their browser derived and stores the
@@ -172,12 +227,15 @@ class Recipient < ApplicationRecord
   #   (MessageRecipient#envelope_matches_recipient_key).
   # The row locks below are what other databases would need; SQLite ignores
   # them.
+  #
+  # A refused proof counts as a wrong passphrase, as in unlock_key_update!:
+  # whoever has the link could otherwise send guesses here, where any answer
+  # other than :proof_invalid would tell that the guess was right.
   def apply_key_update!(raw_token:, public_key_b64u:, key_version:, proof_b64u:, envelopes:)
+    attempts_left = nil
     transaction do
       lock!
-      raise KeyUpdateRefused.new(:already_updated) if key_update_applied?(raw_token)
-      raise KeyUpdateRefused.new(:link_invalid) unless key_update_token_current?(raw_token) && key_update_valid?
-      raise KeyUpdateRefused.new(:sender_delivered) if user.delivered?
+      check_key_update_link!(raw_token)
       raise KeyUpdateRefused.new(:unsupported_key_version) unless key_version == RecipientKey::CURRENT_KEY_VERSION
       # An envelope sent back as it was would not even be written, so it
       # would escape the checks below.
@@ -193,7 +251,11 @@ class Recipient < ApplicationRecord
         envelopes: envelopes,
         proof_b64u: proof_b64u
       )
-      raise KeyUpdateRefused.new(:proof_invalid) unless proven
+      unless proven
+        # Returns normally, so the count is committed.
+        attempts_left = count_failed_key_update_attempt!
+        next
+      end
 
       stored = message_recipients.order(:id).lock.to_a
       raise KeyUpdateRefused.new(:envelopes_changed) unless same_envelopes?(stored, envelopes)
@@ -227,6 +289,7 @@ class Recipient < ApplicationRecord
       now = Time.current
       update_columns(key_update_expires_at: now, updated_at: now)
     end
+    raise KeyUpdateRefused.new(:proof_invalid, attempts_left: attempts_left) if attempts_left
   end
 
   # The link is the current one and the key it was sent for has been
@@ -246,6 +309,23 @@ class Recipient < ApplicationRecord
   end
 
   private
+
+  # What both key update requests check first, inside their transaction and
+  # after the lock. Raises KeyUpdateRefused.
+  def check_key_update_link!(raw_token)
+    raise KeyUpdateRefused.new(:already_updated) if key_update_applied?(raw_token)
+    current = key_update_token_current?(raw_token)
+    raise KeyUpdateRefused.new(:link_locked) if current && needs_key_update? && key_update_locked?
+    raise KeyUpdateRefused.new(:link_invalid) unless current && key_update_valid?
+    raise KeyUpdateRefused.new(:sender_delivered) if user.delivered?
+  end
+
+  # One more wrong passphrase on the current link, inside the caller's
+  # transaction and after its lock. Returns the tries left.
+  def count_failed_key_update_attempt!
+    update_columns(key_update_failed_attempts: key_update_failed_attempts + 1)
+    key_update_attempts_left
+  end
 
   # The page must send one envelope for each row the recipient has now, and
   # each must name the envelope that row holds now. A row of the recipient
@@ -270,6 +350,7 @@ class Recipient < ApplicationRecord
     self.key_update_token_digest = nil
     self.key_update_sent_at = nil
     self.key_update_expires_at = nil
+    self.key_update_failed_attempts = 0
   end
 
   def normalize_passphrase_hint
