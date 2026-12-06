@@ -342,9 +342,13 @@ class User < ApplicationRecord
   end
 
   # Use recovery code for emergency stop (verifies, stops, regenerates)
-  # Returns new recovery code on success, nil on failure
+  # Returns new recovery code on success, nil on failure.
+  # Not on a delivered account: nothing is left to stop there, and its code
+  # must stay the one the owner holds, because signing in no longer shows a
+  # new one and a reset or a deletion asks for it.
   def use_recovery_code!(code)
     return nil unless verify_recovery_code(code)
+    return nil if delivered?
 
     emergency_stop!
     generate_recovery_code!

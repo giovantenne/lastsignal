@@ -90,6 +90,50 @@ RSpec.describe "Emergency", type: :request do
       end
     end
 
+    # The emergency stop replaces the code and shows the new one at the next
+    # sign-in. A delivered account is shown none, so its code must not change.
+    context "when messages are already delivered" do
+      let(:user) { create(:user, :delivered) }
+
+      it "says so and stops nothing" do
+        post emergency_path, params: { email: user.email, recovery_code: recovery_code }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("already been delivered")
+        expect(response.body).not_to include("Emergency Stop Successful")
+        expect(user.reload).to be_delivered
+      end
+
+      it "keeps the recovery code, which still resets the account" do
+        recovery_code
+
+        expect {
+          post emergency_path, params: { email: user.email, recovery_code: recovery_code }
+        }.not_to change { user.reload.recovery_code_digest }
+
+        sign_in_as(user)
+        post reset_after_delivery_account_path, params: { recovery_code: recovery_code }
+        expect(user.reload).to be_active
+      end
+
+      it "writes no emergency stop to the audit log" do
+        recovery_code
+
+        expect {
+          post emergency_path, params: { email: user.email, recovery_code: recovery_code }
+        }.not_to change(AuditLog.for_action("emergency_stop"), :count)
+      end
+
+      it "answers a wrong code as for any other account" do
+        recovery_code
+
+        post emergency_path, params: { email: user.email, recovery_code: "WRONG-CODE-1234-5678" }
+
+        expect(response.body).to include("Invalid email or recovery code")
+        expect(response.body).not_to include("already been delivered")
+      end
+    end
+
     context "when user is already active" do
       let(:active_user) { create(:user, state: "active") }
       let(:active_recovery_code) { active_user.generate_recovery_code! }
