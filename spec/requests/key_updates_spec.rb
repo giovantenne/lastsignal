@@ -111,8 +111,52 @@ RSpec.describe "Key updates", type: :request do
     expect(recipient.key_update_valid?).to be(true)
   end
 
+  # What the page computes with the recipient's version 1 private key to get
+  # the envelopes, written out from the layout documented in crypto.js.
+  def unlock_proof_for(private_key: old_private_key, token_digest: recipient.reload.key_update_token_digest)
+    challenge = Base64.urlsafe_decode64(KeyUpdateProof.challenge_b64u(token_digest))
+    shared = private_key.derive(OpenSSL::PKey.new_raw_public_key("X25519", challenge))
+    b64u(OpenSSL::Digest::SHA256.digest(
+      "lastsignal:key-update-unlock:v1".b + challenge + private_key.raw_public_key + shared
+    ))
+  end
+
+  # What a wrong passphrase gives: the proof of another key.
+  def wrong_unlock_proof
+    unlock_proof_for(private_key: OpenSSL::PKey.generate_key("X25519"))
+  end
+
+  def unlock(token: raw_token, proof_b64u: unlock_proof_for)
+    post unlock_key_update_path(token: token), params: { proof_b64u: proof_b64u }, as: :json
+  end
+
+  def failed_attempts
+    recipient.reload.key_update_failed_attempts
+  end
+
+  def stored_envelopes_json
+    recipient.message_recipients.order(:id).map do |mr|
+      { "id" => mr.id, "encrypted_msg_key_b64u" => mr.encrypted_msg_key_b64u,
+        "envelope_algo" => mr.envelope_algo, "envelope_version" => mr.envelope_version }
+    end
+  end
+
+  # Nothing in a response to someone who has not proven the passphrase may
+  # help test guesses offline: not the public key, not an envelope.
+  def expect_nothing_of_the_key(body = response.body)
+    expect(body).not_to include(recipient.recipient_key.public_key_b64u)
+    recipient.message_recipients.each do |mr|
+      expect(body).not_to include(mr.encrypted_msg_key_b64u)
+    end
+  end
+
+  def locked_link
+    "This link no longer works because a wrong passphrase was entered too many times. " \
+      "Ask the sender to send you a new one."
+  end
+
   describe "GET /key_update/:token" do
-    it "serves the recipient's key and envelopes, and no message" do
+    it "serves what derives the key from the passphrase, and nothing that depends on the key" do
       recipient.update!(passphrase_hint: "Our first trip")
 
       get key_update_path(token: raw_token)
@@ -122,25 +166,38 @@ RSpec.describe "Key updates", type: :request do
 
       data = JSON.parse(Nokogiri::HTML.parse(response.body).at_css("script#key-update-data").text)
       key = recipient.recipient_key
-      expect(data).to include(
+      expect(data).to eq(
+        "unlock_url" => "/key_update/#{raw_token}/unlock",
+        "submit_url" => "/key_update/#{raw_token}",
+        "sender_email" => author.email,
         "kdf_salt_b64u" => key.kdf_salt_b64u,
         "kdf_params" => key.kdf_params,
         "key_version" => 1,
-        "public_key_b64u" => key.public_key_b64u,
         "challenge_b64u" => KeyUpdateProof.challenge_b64u(recipient.key_update_token_digest)
       )
-      expect(data["envelopes"]).to eq(
-        [ first_envelope, second_envelope ].map do |mr|
-          { "id" => mr.id, "encrypted_msg_key_b64u" => mr.encrypted_msg_key_b64u,
-            "envelope_algo" => "crypto_box_seal", "envelope_version" => 1 }
-        end
-      )
+
+      expect(response.body).not_to include(key.public_key_b64u)
+      expect(response.body).not_to include(Base64.urlsafe_decode64(key.public_key_b64u).unpack1("H*"))
+      [ first_envelope, second_envelope ].each do |mr|
+        expect(response.body).not_to include(mr.encrypted_msg_key_b64u)
+      end
       [ first_message, second_message ].each do |message|
         expect(response.body).not_to include(message.ciphertext_b64u)
         expect(response.body).not_to include(message.nonce_b64u)
       end
       expect(response.body).to include("Our first trip")
       expect(response.body).to include(author.email)
+      expect(response.body).to include("After 5 wrong passphrases this link stops working")
+    end
+
+    it "redirects for a link locked by wrong passphrases" do
+      recipient.update_columns(key_update_failed_attempts: Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS)
+
+      get key_update_path(token: raw_token)
+
+      expect(response).to redirect_to(login_path)
+      expect(flash[:alert]).to eq(locked_link)
+      expect(AuditLog.for_action("key_update_token_invalid").last.metadata).to eq("reason" => "locked")
     end
 
     # The address to check is the one the email links to, not whatever Host
@@ -198,6 +255,352 @@ RSpec.describe "Key updates", type: :request do
 
       expect(response).to redirect_to(login_path)
       expect(AuditLog.for_action("key_update_token_invalid").last.metadata).to eq("reason" => "sender_delivered")
+    end
+  end
+
+  describe "POST /key_update/:token/unlock" do
+    it "returns the envelopes for the proof of the version 1 key" do
+      unlock
+
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      expect(JSON.parse(response.body)).to eq("envelopes" => stored_envelopes_json)
+      expect(JSON.parse(response.body)["envelopes"].map { |e| e["id"] }).to eq([ first_envelope.id, second_envelope.id ])
+      [ first_message, second_message ].each do |message|
+        expect(response.body).not_to include(message.ciphertext_b64u)
+      end
+      expect(response.body).not_to include(recipient.recipient_key.public_key_b64u)
+      expect(failed_attempts).to eq(0)
+      expect(AuditLog.for_action(%w[key_update_unlock_failed key_update_link_locked])).to be_empty
+    end
+
+    it "returns an empty list for a recipient who has no messages yet" do
+      recipient.message_recipients.destroy_all
+
+      unlock
+
+      expect(response).to have_http_status(:ok)
+      expect(JSON.parse(response.body)).to eq("envelopes" => [])
+    end
+
+    it "changes nothing stored, and can be done again" do
+      expect_unchanged do
+        2.times do
+          unlock
+          expect(response).to have_http_status(:ok)
+        end
+      end
+    end
+
+    it "gives the envelopes stored when it is asked, which the update is then checked against" do
+      first_envelope.update_columns(encrypted_msg_key_b64u: random_b64u(80))
+
+      unlock
+      expect(JSON.parse(response.body)["envelopes"]).to eq(stored_envelopes_json)
+
+      submit
+      expect(response).to have_http_status(:ok)
+    end
+
+    describe "a wrong passphrase" do
+      it "is answered with the tries left and nothing else, and counted" do
+        expect_unchanged { unlock(proof_b64u: wrong_unlock_proof) }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(JSON.parse(response.body)).to eq(
+          "error" => "That passphrase does not match your key. Check it and try again: this link allows 4 more tries.",
+          "locked" => false
+        )
+        expect_nothing_of_the_key
+        expect(failed_attempts).to eq(1)
+
+        log = AuditLog.for_action("key_update_unlock_failed").sole
+        expect(log).to have_attributes(user_id: author.id, actor_type: "recipient")
+        expect(log.metadata).to eq("recipient_id" => recipient.id, "attempts_left" => 4)
+      end
+
+      it "counts a proof that does not decode, or of the wrong size, like any other" do
+        [ "not base64!", random_b64u(31), random_b64u(33), "" ].each_with_index do |proof, index|
+          unlock(proof_b64u: proof)
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(failed_attempts).to eq(index + 1)
+        end
+      end
+
+      it "is not counted when the proof is missing, which no page sends" do
+        [ nil, 7, [ "x" ] ].each do |proof|
+          unlock(proof_b64u: proof)
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(JSON.parse(response.body)).to eq("error" => "Missing or malformed parameters.")
+        end
+        expect(failed_attempts).to eq(0)
+      end
+
+      it "locks the link after five, for every request, the right proof included" do
+        messages = Array.new(5) do
+          unlock(proof_b64u: wrong_unlock_proof)
+          expect(response).to have_http_status(:unprocessable_content)
+          expect_nothing_of_the_key
+          JSON.parse(response.body)
+        end
+
+        expect(messages.map { |m| m["error"].delete_prefix("That passphrase does not match your key") }).to eq([
+          ". Check it and try again: this link allows 4 more tries.",
+          ". Check it and try again: this link allows 3 more tries.",
+          ". Check it and try again: this link allows 2 more tries.",
+          ". Check it and try again: this link allows one more try.",
+          ", and this link allows no more tries, so it no longer works. Nothing was changed. " \
+            "Ask #{author.email} to send you a new link."
+        ])
+        expect(messages.map { |m| m["locked"] }).to eq([ false, false, false, false, true ])
+        expect(failed_attempts).to eq(5)
+        expect(recipient.key_update_valid?).to be(false)
+        expect(AuditLog.for_action("key_update_unlock_failed").map { |log| log.metadata["attempts_left"] })
+          .to contain_exactly(4, 3, 2, 1, 0)
+        expect(AuditLog.for_action("key_update_link_locked").sole.metadata)
+          .to eq("recipient_id" => recipient.id, "failed_attempts" => 5)
+
+        # The right passphrase, now: refused before the proof is looked at.
+        unlock
+        expect(response).to have_http_status(:gone)
+        expect(JSON.parse(response.body)).to eq("error" => locked_link, "locked" => true)
+        expect_nothing_of_the_key
+
+        unlock(proof_b64u: wrong_unlock_proof)
+        expect(response).to have_http_status(:gone)
+        expect(failed_attempts).to eq(5)
+        expect(AuditLog.for_action("key_update_unlock_failed").count).to eq(5)
+        expect(AuditLog.for_action("key_update_link_locked").count).to eq(1)
+        expect(AuditLog.for_action("key_update_token_invalid").map(&:metadata)).to all(eq("reason" => "locked"))
+
+        before = stored_state(recipient)
+        submit
+        expect(response).to have_http_status(:gone)
+        expect(JSON.parse(response.body)).to eq("error" => locked_link, "locked" => true)
+        expect(stored_state(recipient)).to eq(before)
+      end
+
+      it "is not counted against the next link, which the author's new request sends" do
+        4.times { unlock(proof_b64u: wrong_unlock_proof) }
+        expect(failed_attempts).to eq(4)
+
+        newer_token = recipient.generate_key_update_token!
+        expect(failed_attempts).to eq(0)
+
+        unlock(token: raw_token)
+        expect(response).to have_http_status(:not_found)
+
+        unlock(token: newer_token, proof_b64u: wrong_unlock_proof)
+        expect(JSON.parse(response.body)["error"]).to end_with("this link allows 4 more tries.")
+
+        unlock(token: newer_token)
+        expect(response).to have_http_status(:ok)
+      end
+
+      it "can be unlocked by a new link once locked" do
+        5.times { unlock(proof_b64u: wrong_unlock_proof) }
+        expect(recipient.reload.key_update_locked?).to be(true)
+
+        newer_token = recipient.generate_key_update_token!
+        unlock(token: newer_token)
+        expect(response).to have_http_status(:ok)
+
+        submit(token: newer_token)
+        expect(response).to have_http_status(:ok)
+        expect(recipient.reload.recipient_key.key_version).to eq(2)
+      end
+
+      it "leaves the tries already used after the right passphrase" do
+        3.times { unlock(proof_b64u: wrong_unlock_proof) }
+        unlock
+        expect(response).to have_http_status(:ok)
+        expect(failed_attempts).to eq(3)
+
+        unlock(proof_b64u: wrong_unlock_proof)
+        expect(JSON.parse(response.body)["error"]).to end_with("this link allows one more try.")
+      end
+    end
+
+    # A guess sent to the update instead: with the right passphrase, any
+    # answer other than "could not be verified" (here: the messages
+    # changed, as the guesser does not know the envelopes) would tell so.
+    # Wrong guesses there use up the same tries.
+    describe "guesses sent to the update" do
+      def guess(private_key)
+        submit(envelopes: [], public_key_b64u: new_public_key_b64u,
+               proof_b64u: proof_for(new_public_key_b64u, [], private_key: private_key))
+      end
+
+      it "count against the same limit and lock the link" do
+        4.times { unlock(proof_b64u: wrong_unlock_proof) }
+
+        guess(OpenSSL::PKey.generate_key("X25519"))
+
+        expect(response).to have_http_status(:gone)
+        expect(JSON.parse(response.body)).to eq("error" => locked_link, "locked" => true)
+        expect(failed_attempts).to eq(5)
+        expect(refusal_reasons).to eq([ "proof_invalid" ])
+        expect(AuditLog.for_action("key_update_link_locked").count).to eq(1)
+
+        guess(old_private_key)
+        expect(response).to have_http_status(:gone)
+        expect(recipient.reload.recipient_key.key_version).to eq(1)
+      end
+
+      it "count one each" do
+        guess(OpenSSL::PKey.generate_key("X25519"))
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(error).to eq("Your key could not be verified. Please reload the page and try again.")
+        expect(failed_attempts).to eq(1)
+
+        guess(old_private_key)
+        expect(response).to have_http_status(:conflict)
+        expect(failed_attempts).to eq(1)
+      end
+    end
+
+    describe "the link" do
+      it "refuses an unknown token" do
+        unlock(token: "invalid")
+
+        expect(response).to have_http_status(:not_found)
+        expect(JSON.parse(response.body)).to eq(
+          "error" => "This key update link is not valid. It may have been used already or replaced by a newer one."
+        )
+        expect(AuditLog.for_action("key_update_token_invalid").sole.metadata).to eq("reason" => "not_found")
+      end
+
+      it "refuses an expired link, without counting" do
+        recipient.update!(key_update_expires_at: 1.minute.ago)
+
+        unlock
+        expect(response).to have_http_status(:gone)
+        expect(JSON.parse(response.body)).to eq(
+          "error" => "This link has expired or was already used. Ask the sender for a new one.", "locked" => false
+        )
+        expect_nothing_of_the_key
+
+        unlock(proof_b64u: wrong_unlock_proof)
+        expect(response).to have_http_status(:gone)
+        expect(failed_attempts).to eq(0)
+      end
+
+      it "refuses a link replaced by a newer one" do
+        recipient.generate_key_update_token!
+
+        unlock
+        expect(response).to have_http_status(:not_found)
+        expect_nothing_of_the_key
+      end
+
+      it "says the key is updated once the link was used, without the envelopes" do
+        submit
+        expect(response).to have_http_status(:ok)
+
+        [ unlock_proof_for, wrong_unlock_proof ].each do |proof|
+          unlock(proof_b64u: proof)
+          expect(response).to have_http_status(:ok)
+          expect(JSON.parse(response.body)).to eq("success" => true, "already_updated" => true)
+        end
+        expect(failed_attempts).to eq(0)
+      end
+
+      it "refuses while the author's account is delivered, without counting" do
+        author.update!(state: :delivered, delivered_at: Time.current)
+
+        [ unlock_proof_for, wrong_unlock_proof ].each do |proof|
+          unlock(proof_b64u: proof)
+          expect(response).to have_http_status(:forbidden)
+          expect_nothing_of_the_key
+        end
+        expect(failed_attempts).to eq(0)
+      end
+
+      it "answers like an invalid link when the author removed the recipient meanwhile" do
+        allow_any_instance_of(Recipient).to receive(:unlock_key_update!).and_wrap_original do |original, **kwargs|
+          Recipient.find(recipient.id).destroy!
+          original.call(**kwargs)
+        end
+
+        unlock
+
+        expect(response).to have_http_status(:not_found)
+        expect(Recipient.exists?(recipient.id)).to be(false)
+      end
+    end
+
+    # Attempts sent in parallel: each is checked and counted after the lock,
+    # on the count stored then. Under SQLite each transaction takes the write
+    # lock as it begins; these put another attempt just before one, after
+    # the controller loaded the recipient.
+    describe "racing attempts" do
+      def before_the_unlock(&attempt)
+        done = false
+        allow_any_instance_of(Recipient).to receive(:unlock_key_update!).and_wrap_original do |original, **kwargs|
+          unless done
+            done = true
+            attempt.call
+          end
+          original.call(**kwargs)
+        end
+      end
+
+      def wrong_attempt_elsewhere
+        Recipient.find(recipient.id).unlock_key_update!(raw_token: raw_token, proof_b64u: wrong_unlock_proof)
+      rescue Recipient::KeyUpdateRefused
+        nil
+      end
+
+      it "do not get past the limit" do
+        4.times { unlock(proof_b64u: wrong_unlock_proof) }
+        before_the_unlock { wrong_attempt_elsewhere }
+
+        unlock(proof_b64u: wrong_unlock_proof)
+
+        expect(response).to have_http_status(:gone)
+        expect(JSON.parse(response.body)).to eq("error" => locked_link, "locked" => true)
+        expect(failed_attempts).to eq(5)
+      end
+
+      it "lock out the right passphrase as soon as the limit is reached" do
+        4.times { unlock(proof_b64u: wrong_unlock_proof) }
+        before_the_unlock { wrong_attempt_elsewhere }
+
+        unlock
+
+        expect(response).to have_http_status(:gone)
+        expect_nothing_of_the_key
+      end
+
+      it "are each counted" do
+        before_the_unlock { 2.times { wrong_attempt_elsewhere } }
+
+        unlock(proof_b64u: wrong_unlock_proof)
+
+        expect(JSON.parse(response.body)["error"]).to end_with("this link allows 2 more tries.")
+        expect(failed_attempts).to eq(3)
+      end
+    end
+
+    it "is rate limited by IP, apart from the update" do
+      original_store = Rack::Attack.cache.store
+      Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
+
+      freeze_time do
+        10.times do
+          unlock(token: "invalid")
+          expect(response).to have_http_status(:not_found)
+        end
+
+        unlock
+        expect(response).to have_http_status(:too_many_requests)
+        expect_nothing_of_the_key
+
+        submit
+        expect(response).to have_http_status(:ok)
+      end
+    ensure
+      Rack::Attack.cache.store = original_store
     end
   end
 

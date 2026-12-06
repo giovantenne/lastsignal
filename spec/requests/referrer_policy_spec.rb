@@ -75,6 +75,14 @@ RSpec.describe "Referrer policy", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect_origin_only
 
+      post unlock_key_update_path(token: raw_token), params: { proof_b64u: "AAAA" }, as: :json
+      expect(response).to have_http_status(:unprocessable_content)
+      expect_origin_only
+
+      post unlock_key_update_path(token: "invalid"), params: {}, as: :json
+      expect(response).to have_http_status(:not_found)
+      expect_origin_only
+
       get key_update_path(token: "invalid")
       expect_origin_only
     end

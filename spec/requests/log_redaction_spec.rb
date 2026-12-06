@@ -86,6 +86,37 @@ RSpec.describe "Tokens in the logs", type: :request do
       expect(log).not_to include(submitted[:public_key_b64u])
     end
 
+    # The unlock proof, with the page's salt and challenge, tests passphrase
+    # guesses; the envelopes it returns are not logged either.
+    it "does not log the key update token or the unlock proof" do
+      private_key = OpenSSL::PKey.generate_key("X25519")
+      recipient = create(:recipient, :accepted, user: user, key_version: 1)
+      recipient.recipient_key.update_columns(public_key_b64u: Base64.urlsafe_encode64(private_key.raw_public_key, padding: false))
+      envelope = create(:message_recipient, recipient: recipient, message: create(:message, user: user))
+      raw_token = recipient.generate_key_update_token!
+      challenge = Base64.urlsafe_decode64(KeyUpdateProof.challenge_b64u(recipient.key_update_token_digest))
+      shared = private_key.derive(OpenSSL::PKey.new_raw_public_key("X25519", challenge))
+      proof = Base64.urlsafe_encode64(OpenSSL::Digest::SHA256.digest(
+        "lastsignal:key-update-unlock:v1".b + challenge + private_key.raw_public_key + shared
+      ), padding: false)
+      wrong_proof = Base64.urlsafe_encode64(SecureRandom.random_bytes(32), padding: false)
+
+      log = capture_log do
+        post unlock_key_update_path(token: raw_token), params: { proof_b64u: wrong_proof }, as: :json
+        expect(response).to have_http_status(:unprocessable_content)
+        post unlock_key_update_path(token: raw_token), params: { proof_b64u: proof }, as: :json
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include(envelope.encrypted_msg_key_b64u)
+      end
+
+      expect(log.scan('Started POST "/key_update/[FILTERED]/unlock"').size).to eq(2)
+      expect(log).to include('"proof_b64u" => "[FILTERED]"')
+      expect(log).not_to include(raw_token)
+      expect(log).not_to include(proof)
+      expect(log).not_to include(wrong_proof)
+      expect(log).not_to include(envelope.encrypted_msg_key_b64u)
+    end
+
     it "still logs ordinary paths as they are" do
       log = capture_log do
         get login_path

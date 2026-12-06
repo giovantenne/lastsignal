@@ -217,11 +217,39 @@ module CryptoFlowHelpers
     expect_no_csp_violations
   end
 
-  # Requests the key update page has sent to the server since it was opened.
+  # Requests the key update page has sent to the server since it was opened:
+  # the unlocks, which prove the passphrase to get the envelopes, and the
+  # updates, which submit the new key and envelopes.
+  def key_update_unlocks
+    key_update_requests.select { |exchange| URI(exchange.request.url).path.end_with?("/unlock") }
+  end
+
   def key_update_submissions
+    key_update_requests.reject { |exchange| URI(exchange.request.url).path.end_with?("/unlock") }
+  end
+
+  def key_update_requests
     page.driver.browser.network.traffic.select do |exchange|
       exchange.request&.method == "POST" && URI(exchange.request.url).path.start_with?("/key_update/")
     end
+  end
+
+  # Holds the key update page's update request (not the unlock) in the
+  # browser until release_key_update_submission, so that something can
+  # happen between the two. The page calls the global fetch when it sends.
+  def hold_key_update_submission
+    page.execute_script(<<~JS)
+      const originalFetch = window.fetch;
+      const released = new Promise((resolve) => { window.releaseKeyUpdateSubmission = resolve; });
+      window.fetch = async (url, options) => {
+        if (options?.method === 'POST' && !String(url).endsWith('/unlock')) await released;
+        return originalFetch(url, options);
+      };
+    JS
+  end
+
+  def release_key_update_submission
+    page.execute_script("window.releaseKeyUpdateSubmission()")
   end
 
   # Everything stored for a recipient's key and envelopes, to compare before

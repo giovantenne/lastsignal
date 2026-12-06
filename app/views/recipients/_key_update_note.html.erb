@@ -11,6 +11,8 @@
     Update link sent <%= recipient.key_update_sent_at.strftime("%B %d, %Y") %>.
     <% if recipient.key_update_valid? %>
       It expires <%= recipient.key_update_expires_at.strftime("%B %d, %Y") %>; asking again replaces it.
+    <% elsif recipient.key_update_token_digest.present? && recipient.key_update_locked? %>
+      It stopped working after too many wrong passphrases; asking again sends a new one.
     <% else %>
       It has expired.
     <% end %>

@@ -12,6 +12,7 @@ RSpec.describe LogRedaction do
         "/checkin/confirm/#{token}" => "/checkin/confirm/[FILTERED]",
         "/invites/#{token}" => "/invites/[FILTERED]",
         "/key_update/#{token}" => "/key_update/[FILTERED]",
+        "/key_update/#{token}/unlock" => "/key_update/[FILTERED]/unlock",
         "/delivery/#{token}" => "/delivery/[FILTERED]",
         "/delivery/#{token}/payload" => "/delivery/[FILTERED]/payload",
         "/trusted_contact/#{token}" => "/trusted_contact/[FILTERED]",
