@@ -29,23 +29,30 @@ New recipients get a version 2 key when they accept the invite. A recipient who 
 
 The author sees these recipients on the dashboard and on the recipients page ("Older key") and can ask each one to update. That emails the recipient a one-time link, valid as long as an invite link (7 days). It is never sent automatically: an unexpected email that leads to a passphrase prompt looks like phishing, so tell the person first (see [Limits](#limits-worth-knowing)).
 
-On the page the link opens, the recipient types their passphrase and their browser:
+The page the link opens carries the salt, the KDF parameters, the passphrase hint and a challenge, and nothing that depends on the recipient's key: no public key, no envelope. The recipient types their passphrase and their browser:
 
-1. derives the seed and the version 1 keypair, and checks the public key against the stored one, so a wrong passphrase stops here and nothing is sent;
+1. derives the seed and the version 1 keypair, and sends a proof that it holds the version 1 private key (the unlock proof). The server checks it against the public key it stores and only then returns the recipient's version 1 envelopes. A wrong passphrase is answered with the number of tries the link has left, and nothing else;
 2. derives the version 2 keypair from the same seed;
 3. opens each of their version 1 envelopes, seals the message key in a version 2 envelope, opens that again and compares;
-4. sends the version 2 public key, the new envelopes and a proof that it holds the version 1 private key.
+4. sends the version 2 public key, the new envelopes and a second proof that it holds the version 1 private key (the update proof), bound to what it sends.
 
-The page is given envelopes only; message ciphertext never leaves the server. The server replaces the key and all the recipient's envelopes in one transaction, or changes nothing. If the author saved a message in the meantime, the update is refused and the page asks to reload. The passphrase stays the same.
+The page is given envelopes only; message ciphertext never leaves the server. The server replaces the key and all the recipient's envelopes in one transaction, or changes nothing. If the author saved a message between steps 1 and 4, the update is refused and the page asks to reload. The passphrase stays the same.
 
-The proof is `SHA-256("lastsignal:key-update-proof:v2" ‖ challenge ‖ v1 public key ‖ v2 public key ‖ envelopes ‖ X25519(v1 private key, challenge))`, where `challenge` is an X25519 public key the server derives from the link and `envelopes` is a hash of the submitted list (count, then for each envelope by ascending id: id, previous envelope, new envelope). The server can compute the same value from the public key it already stores, so it learns nothing. Without it, someone who intercepted the email could replace the recipient's key and make their messages unreadable.
+Both proofs hash `X25519(v1 private key, challenge)`, where `challenge` is an X25519 public key the server derives from the link:
+
+- unlock: `SHA-256("lastsignal:key-update-unlock:v1" ‖ challenge ‖ v1 public key ‖ X25519(v1 private key, challenge))`;
+- update: `SHA-256("lastsignal:key-update-proof:v2" ‖ challenge ‖ v1 public key ‖ v2 public key ‖ envelopes ‖ X25519(v1 private key, challenge))`, where `envelopes` is a hash of the submitted list (count, then for each envelope by ascending id: id, previous envelope, new envelope).
+
+The server can compute the same values from the public key it already stores, so it learns nothing. The two start with different strings, so neither proof is accepted in place of the other. Without the update proof, someone who intercepted the email could replace the recipient's key and make their messages unreadable.
+
+The server counts the proofs it refuses, of either kind, on the link: after 5 the link stops working and the author has to send a new one, which starts again from zero. A proof that is accepted does not change the count.
 
 ## Limits worth knowing
 
 - **Until a recipient updates, their messages are protected by X25519 only.** A recipient who never answers stays on version 1; the dashboard keeps showing them. Removing them and inviting them again also gives them a new key, but every message for them has to be written again. A message is as protected as its weakest envelope: if it has several recipients and one is still on version 1, that envelope holds the same message key under X25519 alone.
 - **A forged key update email looks like the real one.** The real email leads to a page that asks for the passphrase, so a phishing email can copy it. Three things tell them apart, and recipients need to hear them from the author: the author announces the email before sending it; the page is at the address of the site they already know from the invite, which the email and the page both print; and it happens once, so someone whose key is already current is never asked again.
 - **Old backups keep the old envelopes.** A database backup taken before a recipient updated still holds their version 1 envelopes, next to the same ciphertext. Updating protects the live database, not copies made earlier: delete backups you no longer need.
-- **A key update link exposes what a delivery link exposes, earlier.** Whoever holds the link gets the recipient's passphrase hint, salt, version 1 public key and version 1 envelopes (not the ciphertext). That is enough to test passphrase guesses offline, which is one more reason passphrases must be strong and the link is sent only on request.
+- **A key update link allows a few passphrase guesses.** Whoever holds the link gets the recipient's passphrase hint, salt and KDF parameters and the sender's email, but nothing to test a guess against offline. Each guess goes to the server, which takes 5 wrong ones per link: someone with the link can use them up, and the recipient then needs a new link. Whoever has the passphrase gets the version 1 envelopes (not the ciphertext), as a delivery link would give them. A proof, together with what the page shows, is enough to test guesses offline: it is sent only to the server, over HTTPS, and is not logged.
 - **Updating LastSignal is one-way once a version 2 key exists.** A release from before version 2 cannot seal to or open version 2 keys. Nothing is damaged by running one, but those messages cannot be opened or edited until you are back on a current release.
 - **The server is trusted to hand out the right keys and the right code.** The author's browser seals each message key to the public key the server gives it for a recipient, with the JavaScript the server sends. Someone who can write to the database can add a message for a recipient (as with sealed boxes in version 1, an envelope is not tied to its message or to the author), and can replace a recipient's public key with their own, or put back an older version 1 key, to read what is written afterwards. Encryption protects what is stored from whoever gets a copy of it; it does not protect against a server that has been changed, and it does not prove who wrote a message.
 - **The ML-KEM code is new.** The algorithm was standardised in 2024 (FIPS 203) and its implementation in libsodium is recent. The hybrid construction is what makes that acceptable: the X25519 half is still there.
