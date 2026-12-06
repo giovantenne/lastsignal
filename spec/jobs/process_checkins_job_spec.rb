@@ -204,7 +204,7 @@ RSpec.describe ProcessCheckinsJob, type: :job do
     end
 
     it "ignores accounts that are not delivered" do
-      user.update!(state: :active, delivered_at: nil)
+      user.update!(state: :active)
 
       expect {
         ProcessCheckinsJob.new.perform

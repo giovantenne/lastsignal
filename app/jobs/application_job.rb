@@ -3,8 +3,9 @@ class ApplicationJob < ActiveJob::Base
   # queue is a separate database: a worker could otherwise pick the job up
   # before the change it depends on is visible, and find nothing to do.
   # (Rails does not apply config.active_job.enqueue_after_transaction_commit
-  # to every job; it is set per class.) Mail jobs are left as they are: they
-  # carry what they need and are better sent early than lost.
+  # to every job; it is set per class.) Mail jobs are left as they are: a
+  # delivery email queued before its link is stored is better than a link
+  # stored with no email queued.
   self.enqueue_after_transaction_commit = true
 
   # Automatically retry jobs that encountered a deadlock

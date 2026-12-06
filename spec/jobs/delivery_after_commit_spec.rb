@@ -11,9 +11,13 @@ RSpec.describe "Delivery and the transaction that decides it", type: :job do
   # The point is what another connection sees, so the examples must commit.
   self.use_transactional_tests = false
 
-  after do
+  # Before as well as after: a run that was killed leaves its rows behind.
+  def wipe
     [ AuditLog, DeliveryToken, MessageRecipient, Message, RecipientKey, Recipient, User ].each(&:delete_all)
   end
+
+  before { wipe }
+  after { wipe }
 
   let!(:user) do
     create(:user, :in_cooldown, checkin_attempt_interval_hours: 24,

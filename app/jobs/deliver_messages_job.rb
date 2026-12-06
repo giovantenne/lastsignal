@@ -28,6 +28,8 @@ class DeliverMessagesJob < ApplicationJob
       # check and the new link are one locked step, so a retry of this job,
       # or a second run started by ProcessCheckinsJob, sends nothing twice.
       sent = recipient.with_lock do
+        # A reset after delivery revokes the links; none must be made after it.
+        next false unless User.delivered.exists?(user.id)
         next false if recipient.delivery_tokens.active.exists?
 
         _delivery_token, raw_token = DeliveryToken.generate_for(recipient)

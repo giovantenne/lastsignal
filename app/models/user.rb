@@ -169,9 +169,9 @@ class User < ApplicationRecord
   end
 
   # Check-in confirmation resets the cycle.
-  # Like every state change below it decides on the stored state, read under
-  # a lock: a request that loaded the user a moment before delivery must not
-  # write the account back out of the delivered state.
+  # Like pausing and resuming below, it decides on the stored state, read
+  # under a lock: a request that loaded the user a moment before delivery
+  # must not write the account back out of the delivered state.
   def confirm_checkin!
     with_lock do
       reset_checkin_cycle! unless delivered?
@@ -248,9 +248,9 @@ class User < ApplicationRecord
   end
 
   def resume_checkins_for_messages!
-    return if paused? || delivered?
-
-    confirm_checkin!
+    with_lock do
+      reset_checkin_cycle! unless paused? || delivered?
+    end
   end
 
   def next_attempt_due_at
@@ -367,16 +367,20 @@ class User < ApplicationRecord
     end
   end
 
+  # Decides on the stored state too: counting the reminders again on an
+  # account that has meanwhile moved to grace would leave it there for good.
   def reschedule_next_checkin!
-    return unless active?
+    with_lock do
+      next unless active?
 
-    base_time = last_checkin_confirmed_at || Time.current
+      base_time = last_checkin_confirmed_at || Time.current
 
-    update_columns(
-      next_checkin_at: base_time + effective_checkin_interval_hours.hours,
-      checkin_attempts_sent: 0,
-      last_checkin_attempt_at: nil
-    )
+      update_columns(
+        next_checkin_at: base_time + effective_checkin_interval_hours.hours,
+        checkin_attempts_sent: 0,
+        last_checkin_attempt_at: nil
+      )
+    end
   end
 
   private
