@@ -9,15 +9,36 @@ class ApplicationController < ActionController::Base
 
   after_action :prevent_authenticated_page_caching
 
+  # A session ends this long after the sign-in that opened it, however much it
+  # is used. The cookie alone expires only after a week without requests, so
+  # a session kept in use (or a copied cookie) would otherwise never end.
+  SESSION_MAX_AGE = 30.days
+
   private
 
   # Returns the currently logged-in user, or nil if not logged in
   def current_user
     return @current_user if defined?(@current_user)
 
-    @current_user = if session[:user_id]
-      User.find_by(id: session[:user_id])
+    user = User.find_by(id: session[:user_id]) if session[:user_id]
+
+    if user && !session_valid_for?(user)
+      reset_session
+      user = nil
     end
+
+    @current_user = user
+  end
+
+  # A session is good for SESSION_MAX_AGE, and not across a delivery: once
+  # messages are delivered, a session opened before that is over. Whoever
+  # held one has to sign in again, on an account that is by then read-only.
+  def session_valid_for?(user)
+    signed_in_at = session[:created_at].to_i
+    return false if signed_in_at < SESSION_MAX_AGE.ago.to_i
+    return false if user.delivered? && user.delivered_at && signed_in_at < user.delivered_at.to_i
+
+    true
   end
 
   # Returns true if a user is logged in
