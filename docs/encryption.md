@@ -27,7 +27,7 @@ The message body and the passphrase derivation are symmetric (XChaCha20-Poly1305
 
 New recipients get a version 2 key when they accept the invite. A recipient who accepted before version 2 existed keeps their version 1 key, and messages for them keep using version 1 envelopes, until **they** update it: the key derives from a passphrase that neither the author nor the server has.
 
-The author sees these recipients on the dashboard and on the recipients page ("Older key") and can ask each one to update. That emails the recipient a one-time link, valid as long as an invite link (7 days). It is never sent automatically: an unexpected email that leads to a passphrase prompt looks like phishing, so tell the person first.
+The author sees these recipients on the dashboard and on the recipients page ("Older key") and can ask each one to update. That emails the recipient a one-time link, valid as long as an invite link (7 days). It is never sent automatically: an unexpected email that leads to a passphrase prompt looks like phishing, so tell the person first (see [Limits](#limits-worth-knowing)).
 
 On the page the link opens, the recipient types their passphrase and their browser:
 
@@ -42,11 +42,12 @@ The proof is `SHA-256("lastsignal:key-update-proof:v2" ‖ challenge ‖ v1 publ
 
 ## Limits worth knowing
 
-- **Until a recipient updates, their messages are protected by X25519 only.** A recipient who never answers stays on version 1; the dashboard keeps showing them. Removing them and inviting them again also gives them a new key, but every message for them has to be written again.
+- **Until a recipient updates, their messages are protected by X25519 only.** A recipient who never answers stays on version 1; the dashboard keeps showing them. Removing them and inviting them again also gives them a new key, but every message for them has to be written again. A message is as protected as its weakest envelope: if it has several recipients and one is still on version 1, that envelope holds the same message key under X25519 alone.
+- **A forged key update email looks like the real one.** The real email leads to a page that asks for the passphrase, so a phishing email can copy it. Three things tell them apart, and recipients need to hear them from the author: the author announces the email before sending it; the page is at the address of the site they already know from the invite, which the email and the page both print; and it happens once, so someone whose key is already current is never asked again.
 - **Old backups keep the old envelopes.** A database backup taken before a recipient updated still holds their version 1 envelopes, next to the same ciphertext. Updating protects the live database, not copies made earlier: delete backups you no longer need.
 - **A key update link exposes what a delivery link exposes, earlier.** Whoever holds the link gets the recipient's passphrase hint, salt, version 1 public key and version 1 envelopes (not the ciphertext). That is enough to test passphrase guesses offline, which is one more reason passphrases must be strong and the link is sent only on request.
 - **Updating LastSignal is one-way once a version 2 key exists.** A release from before version 2 cannot seal to or open version 2 keys. Nothing is damaged by running one, but those messages cannot be opened or edited until you are back on a current release.
-- **An envelope is not tied to its message or to the author.** As with sealed boxes in version 1, anyone who can write to the database can add a message for a recipient. Encryption protects what was written from being read; it does not prove who wrote it.
+- **The server is trusted to hand out the right keys and the right code.** The author's browser seals each message key to the public key the server gives it for a recipient, with the JavaScript the server sends. Someone who can write to the database can add a message for a recipient (as with sealed boxes in version 1, an envelope is not tied to its message or to the author), and can replace a recipient's public key with their own, or put back an older version 1 key, to read what is written afterwards. Encryption protects what is stored from whoever gets a copy of it; it does not protect against a server that has been changed, and it does not prove who wrote a message.
 - **The ML-KEM code is new.** The algorithm was standardised in 2024 (FIPS 203) and its implementation in libsodium is recent. The hybrid construction is what makes that acceptable: the X25519 half is still there.
 - **The browser needs WebAssembly**, which the Argon2id derivation already required.
 

@@ -84,9 +84,10 @@
   <div class="warning">
     <strong>Security notice:</strong>
     <p style="margin: 8px 0 0 0;">
-      <%= @app_name %> will never ask you for your passphrase via email or any other channel. 
-      You only enter it on our secure website to decrypt messages. If you didn't expect this email 
-      or don't know <%= @sender.email %>, you can safely ignore it.
+      <%= @app_name %> will never ask you to send your passphrase to anyone, by email or any other way.
+      You only ever type it on this site, at <strong><%= @site_address %></strong>: to open your messages
+      and, at most once, to update your encryption key if <%= @sender.email %> asks you to.
+      If you didn't expect this email or don't know <%= @sender.email %>, you can safely ignore it.
     </p>
   </div>
 

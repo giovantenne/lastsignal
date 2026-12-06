@@ -76,14 +76,19 @@
     <a href="<%= @key_update_url %>" class="button" style="color: #ffffff !important;">Update Your Key</a>
   </p>
 
+  <p>Or copy and paste this URL into your browser:</p>
+  <p><code><%= @key_update_url %></code></p>
+
   <p><small>This link expires in <%= @expires_in_days %> days and works once.</small></p>
 
   <div class="warning">
     <strong>Security notice:</strong>
     <p style="margin: 8px 0 0 0;">
       <%= @app_name %> will never ask you to send your passphrase by email or to anyone. Type it only on
-      the page this link opens, at <strong><%= @site_host %></strong>. If you did not expect this email,
-      check with <%= @sender.email %> before you continue.
+      the page this link opens, whose address starts with <strong><%= @site_address %></strong>.
+      If <%= @sender.email %> did not tell you to expect this email, check with them before you continue.
+      This is done once: if you already updated your key and get an email like this one, do not
+      follow it before asking them.
     </p>
   </div>
 

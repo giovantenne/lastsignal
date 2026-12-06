@@ -25,7 +25,7 @@ for the default email-first model.
 ## 🔒 Security Model
 
 - **End-to-end encrypted** - Server never sees plaintext messages
-- **Zero-knowledge architecture** - Even the operator can't read your data
+- **Zero-knowledge storage** - Passphrases, private keys and plaintext never reach the server, so what it stores cannot be read without a recipient's passphrase
 - **Modern cryptography** - Argon2id (256MB) + XChaCha20-Poly1305 + X-Wing (X25519 + ML-KEM-768)
 - **Hybrid post-quantum key wrapping** - Message keys stay protected as long as either X25519 or ML-KEM-768 holds
 - **Auditable** - Audit the code yourself
@@ -35,7 +35,9 @@ for the default email-first model.
 LastSignal uses a **server-generated KDF salt** stored alongside recipient public keys. This is a deliberate architectural trade-off that enables deterministic key regeneration from passphrases, but it introduces a specific threat:
 **if an attacker gains access to the database** (via server compromise, data breach, malicious operator, or law enforcement request), they obtain the salt and can attempt **offline brute-force attacks** against recipient passphrases without any rate limiting.
 
-Recipients who accepted an invite before the hybrid format keep an X25519-only key until they update it with their passphrase: the dashboard shows who they are and lets you ask them. See [Encryption format](docs/encryption.md).
+Recipients who accepted an invite before the hybrid format keep an X25519-only key until they update it with their passphrase: the dashboard shows who they are and lets you ask them.
+
+The encryption runs in the browser with code the server sends, so all of the above holds for a server that runs the published code and has not been tampered with. What the format protects, and what it does not, is in [Encryption format](docs/encryption.md).
 
 **[Full Security Documentation →](https://lastsignal.app/security)**
 
