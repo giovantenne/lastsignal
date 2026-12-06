@@ -57,6 +57,7 @@ class AuditLog < ApplicationRecord
     trusted_contact_added
     trusted_contact_changed
     trusted_contact_removed
+    security_notice_sent
   ].freeze
 
   validates :actor_type, presence: true, inclusion: { in: ACTOR_TYPES }

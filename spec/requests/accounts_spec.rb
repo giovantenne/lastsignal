@@ -52,10 +52,10 @@ RSpec.describe "Accounts", type: :request do
 
       expect {
         post generate_external_checkin_token_account_path
-      }.to change(AuditLog, :count).by(1)
+      }.to change(AuditLog, :count).by(2)
 
       expect(response).to have_http_status(:ok)
-      expect(AuditLog.last.action).to eq("external_checkin_token_generated")
+      expect(AuditLog.order(:id).last(2).map(&:action)).to eq(%w[external_checkin_token_generated security_notice_sent])
       expect(response.headers["Cache-Control"]).to include("no-store")
 
       user.reload

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class RecipientsController < ApplicationController
+  include SecurityNotices
+
   # How long the author waits before sending a recipient another invite or
   # key update link. Each new link replaces the previous one, which the
   # recipient may be about to use, and every request is an email to them.
@@ -77,6 +79,8 @@ class RecipientsController < ApplicationController
           metadata: { recipient_id: @recipient.id },
           request: request
         )
+        # Named as the author knew the recipient, before this edit.
+        send_security_notice([ { kind: "recipient_email_changed", recipient_name: @recipient.name_before_last_save.presence } ])
 
         if @recipient.invited?
           send_invite

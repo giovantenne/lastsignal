@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class AccountsController < ApplicationController
+  include SecurityNotices
+
   before_action :require_authentication
   before_action :prevent_delivered_actions, only: [
     :edit,
@@ -31,7 +33,7 @@ class AccountsController < ApplicationController
 
     if @user.update(account_params)
       @user.apply_checkin_setting_changes!
-      log_account_changes(settings_before, trusted_contact_before)
+      send_security_notice(log_account_changes(settings_before, trusted_contact_before))
       flash[:notice] = "Your settings have been updated."
       redirect_to account_path
     else
@@ -94,6 +96,7 @@ class AccountsController < ApplicationController
       actor_type: "user",
       request: request
     )
+    send_security_notice([ { kind: "recovery_code_regenerated" } ])
 
     render_recovery_code_dashboard(new_code)
   end
@@ -108,6 +111,7 @@ class AccountsController < ApplicationController
       actor_type: "user",
       request: request
     )
+    send_security_notice([ { kind: "external_checkin_token_generated" } ])
 
     @user = current_user
     @has_active_messages = current_user.has_active_messages?
@@ -163,13 +167,16 @@ class AccountsController < ApplicationController
     (hours / 24.0).round
   end
 
-  # Audit entries for what a saved account form actually changed.
+  # Audit entries for what a saved account form actually changed. Returns
+  # the changes for the security notice.
   def log_account_changes(settings_before, trusted_contact_before)
     settings_after = checkin_settings
     changed_settings = settings_before.filter_map do |setting, before|
       after = settings_after[setting]
       [ setting, { from: before, to: after } ] unless before == after
     end.to_h
+
+    changes = []
 
     if changed_settings.any?
       AuditLog.log(
@@ -179,13 +186,17 @@ class AccountsController < ApplicationController
         metadata: changed_settings,
         request: request
       )
+      changes << { kind: "checkin_settings_changed", settings: changed_settings }
     end
 
-    log_trusted_contact_change(trusted_contact_before, trusted_contact_settings)
+    trusted_contact_change = log_trusted_contact_change(trusted_contact_before, trusted_contact_settings)
+    changes << trusted_contact_change if trusted_contact_change
+    changes
   end
 
   # Only ids and the names of the changed fields: like recipients, the
-  # trusted contact's address is not kept in the audit log.
+  # trusted contact's address is not kept in the audit log. Returns the
+  # change for the security notice, or nil.
   def log_trusted_contact_change(before, after)
     if before.nil? && after
       action = "trusted_contact_added"
@@ -195,7 +206,7 @@ class AccountsController < ApplicationController
       metadata = { trusted_contact_id: before[:id] }
     elsif before && after
       changed_fields = %i[name email pause_duration_days].reject { |field| before[field] == after[field] }
-      return if changed_fields.empty?
+      return nil if changed_fields.empty?
 
       action = "trusted_contact_changed"
       metadata = { trusted_contact_id: after[:id], changed_fields: changed_fields.map(&:to_s) }
@@ -203,10 +214,14 @@ class AccountsController < ApplicationController
         metadata[:pause_duration_days] = { from: before[:pause_duration_days], to: after[:pause_duration_days] }
       end
     else
-      return
+      return nil
     end
 
     AuditLog.log(action: action, user: @user, actor_type: "user", metadata: metadata, request: request)
+
+    change = { kind: action }
+    change[:fields] = metadata[:changed_fields] if metadata[:changed_fields]
+    change
   end
 
   # A wrong recovery code on one of the actions that ask for it. The code

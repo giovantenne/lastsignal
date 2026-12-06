@@ -20,7 +20,8 @@ RSpec.describe "Audit log page", type: :request do
         changed_fields: %w[email pause_duration_days],
         pause_duration_days: { from: 7, to: 10 }
       },
-      "trusted_contact_removed" => { trusted_contact_id: 41 }
+      "trusted_contact_removed" => { trusted_contact_id: 41 },
+      "security_notice_sent" => { changes: %w[checkin_settings_changed trusted_contact_added] }
     }.each_with_index.map do |(action, metadata), index|
       AuditLog.log(action: action, user: user, metadata: metadata).tap do |log|
         log.update_column(:created_at, index.minutes.ago)
@@ -43,7 +44,8 @@ RSpec.describe "Audit log page", type: :request do
       "Recovery code invalid" => '{"attempted_action" => "emergency_stop"}',
       "Account updated" => '{"checkin_interval_days" => {"from" => 30, "to" => 60}}',
       "Trusted contact added" => '{"trusted_contact_id" => 41}',
-      "Trusted contact removed" => '{"trusted_contact_id" => 41}'
+      "Trusted contact removed" => '{"trusted_contact_id" => 41}',
+      "Security notice sent" => '{"changes" => ["checkin_settings_changed", "trusted_contact_added"]}'
     )
     expect(by_action["Trusted contact changed"]).to include(
       '"changed_fields" => ["email", "pause_duration_days"]',
@@ -62,7 +64,8 @@ RSpec.describe "Audit log page", type: :request do
       "recovery_code_regenerated" => "",
       "recovery_code_invalid" => '{"attempted_action" => "emergency_stop"}',
       "account_updated" => '{"checkin_interval_days" => {"from" => 30, "to" => 60}}',
-      "trusted_contact_added" => '{"trusted_contact_id" => 41}'
+      "trusted_contact_added" => '{"trusted_contact_id" => 41}',
+      "security_notice_sent" => '{"changes" => ["checkin_settings_changed", "trusted_contact_added"]}'
     )
   end
 end

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class DashboardController < ApplicationController
+  include SecurityNotices
+
   before_action :require_authentication
   before_action :prevent_delivered_actions, only: [ :acknowledge_recovery_code, :pause, :unpause ]
 
@@ -43,6 +45,7 @@ class DashboardController < ApplicationController
         actor_type: "user",
         request: request
       )
+      send_security_notice([ { kind: "checkins_paused" } ])
       flash[:notice] = "Check-ins paused. No reminders or deliveries will occur until you resume."
     else
       flash[:alert] = "Cannot pause check-ins in your current state."

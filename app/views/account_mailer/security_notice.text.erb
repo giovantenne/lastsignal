@@ -1,0 +1,28 @@
+Your account was changed
+<%= "=" * 40 %>
+
+<%= @changes.one? ? "This change was" : "These changes were" %> made to your <%= @app_name %> account on <%= @changed_at.utc.strftime("%B %d, %Y at %H:%M UTC") %>:
+
+<% @changes.each do |change| %>
+- <%= change %>
+<% end %>
+
+If you made <%= @changes.one? ? "this change" : "these changes" %>, you don't need to do anything.
+
+If this wasn't you: someone else may have access to your email, or to a device where you are signed in to <%= @app_name %>. Sign in, check your account settings, recipients and the audit log, and undo anything you did not do. Then secure your email account.
+<% if @recovery_code_replaced %>
+
+Also generate a new recovery code from Account Settings.
+<% end %>
+
+<%= @login_url %>
+
+Your recovery code lets you stop delivery without access to your email, on the emergency stop page. Check-ins then stay paused until someone signs in and resumes them. Keep the code somewhere other than your email.
+
+<%= @emergency_url %>
+
+---
+
+<%= @app_name %> will never ask you for your passphrase or your recovery code by email.
+
+This is an automated message from <%= @app_name %>. Please do not reply to this email.

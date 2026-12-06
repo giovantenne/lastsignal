@@ -186,9 +186,10 @@ RSpec.describe "Recipients", type: :request do
         get key_update_path(token: old_token)
         expect(response).to have_http_status(:ok)
 
+        # Nothing to the recipient; the author is told of the change.
         expect {
           patch recipient_path(recipient), params: { recipient: { email: "right@example.com" } }
-        }.not_to have_enqueued_mail
+        }.not_to have_enqueued_mail(RecipientMailer)
 
         expect(response).to redirect_to(recipients_path)
         expect(flash[:notice]).to eq("Recipient updated. The key update link sent to the previous address no longer works.")
