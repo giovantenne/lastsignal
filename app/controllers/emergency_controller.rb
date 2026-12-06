@@ -37,6 +37,15 @@ class EmergencyController < ApplicationController
       return render :show, status: :unprocessable_entity
     end
 
+    # Nothing is left to stop once messages are delivered. Say so, and leave
+    # the code as it is: it is what resets or deletes the account.
+    if user.delivered? && user.verify_recovery_code(recovery_code)
+      flash.now[:alert] = "Your messages have already been delivered, so there is nothing left to stop. " \
+        "To revoke the delivery links, sign in and reset or delete your account from the dashboard, " \
+        "with this same recovery code."
+      return render :show, status: :unprocessable_entity
+    end
+
     new_recovery_code = user.use_recovery_code!(recovery_code)
 
     if new_recovery_code

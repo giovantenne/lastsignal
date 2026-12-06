@@ -78,7 +78,10 @@ Once messages are delivered the account becomes **read-only on purpose**: messag
 longer be edited, so nobody who gains access to your inbox afterwards can pull delivered messages from under your
 recipients (some of whom may still be waiting on a decrypt delay). The only way out is from the dashboard, with your
 **recovery code**: you can either *reset* the account (revokes every delivery link and starts a fresh check-in cycle,
-keeping your data) or *delete* it. The magic-link login alone is not enough.
+keeping your data) or *delete* it. The magic-link login alone is not enough, and once messages are delivered the
+recovery code can no longer be replaced: save it when it is first shown. If it is lost, only whoever runs the server
+can issue a new one, from the console:
+`bin/rails runner 'puts User.find_by!(email: "you@example.com").generate_recovery_code!'`.
 
 ## 🚀 Self-host in 5 minutes
 

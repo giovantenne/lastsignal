@@ -510,6 +510,14 @@ RSpec.describe User, type: :model do
         user.use_recovery_code!(old_code)
         expect(user.verify_recovery_code(old_code)).to be false
       end
+
+      it "leaves the code of a delivered account as it is" do
+        user = create(:user, :delivered)
+        code = user.generate_recovery_code!
+
+        expect(user.use_recovery_code!(code)).to be_nil
+        expect(user.reload.verify_recovery_code(code)).to be true
+      end
     end
 
     describe "#recovery_code_viewed?" do

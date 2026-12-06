@@ -80,8 +80,11 @@ class AuthController < ApplicationController
         request: request
       )
 
-      # Check if user needs to see their recovery code
-      if !token.user.recovery_code_viewed?
+      # A user who has not saved their recovery code yet gets a new one. Not
+      # once the account is delivered: from then on the code is what stands
+      # between someone who can read the mailbox and resetting or deleting the
+      # account, so signing in must not hand one out.
+      if !token.user.delivered? && !token.user.recovery_code_viewed?
         render_recovery_code_dashboard(token.user, token.user.generate_recovery_code!)
       else
         flash[:notice] = "You're now signed in."

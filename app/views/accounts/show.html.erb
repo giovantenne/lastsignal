@@ -256,7 +256,12 @@
       Use it at <code class="bg-gray-100 px-1 rounded">/emergency</code> if you lose access to your email.
     </p>
 
-    <% if @user.recovery_code_viewed? %>
+    <% if @user.delivered? %>
+      <p class="text-sm text-gray-500 mb-4">
+        Messages have been delivered, so your recovery code can no longer be replaced: it is what resets or
+        deletes this account from the dashboard.
+      </p>
+    <% elsif @user.recovery_code_viewed? %>
       <p class="text-sm text-gray-500 mb-4">
         Recovery code last saved: <%= @user.recovery_code_viewed_at.strftime("%B %d, %Y") %>
       </p>

@@ -90,7 +90,6 @@ RSpec.describe "Accounts", type: :request do
     let(:recipient) { create(:recipient, :accepted, user: user) }
     let!(:delivery_token) { create(:delivery_token, recipient: recipient) }
 
-    # Sign in first: login regenerates a not-yet-viewed recovery code.
     before do
       sign_in_as(user)
       recovery_code
