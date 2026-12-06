@@ -4,6 +4,8 @@ class EmergencyController < ApplicationController
   # Public endpoint - no authentication required
   # This controller uses the public layout by default
 
+  include SecurityNotices
+
   layout "public"
   before_action :require_form_submission, only: :confirm
   after_action :prevent_emergency_caching
@@ -46,9 +48,19 @@ class EmergencyController < ApplicationController
         request: request,
         metadata: { state_before: user.state_before_last_save }
       )
+      send_security_notice([ { kind: "emergency_stop" } ], user: user)
 
       render :success
     else
+      # Only possible for an existing account; the response stays the same.
+      AuditLog.log(
+        action: "recovery_code_invalid",
+        user: user,
+        actor_type: "user",
+        request: request,
+        metadata: { attempted_action: "emergency_stop" }
+      )
+
       flash.now[:alert] = "Invalid email or recovery code."
       render :show, status: :unprocessable_entity
     end

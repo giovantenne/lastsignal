@@ -34,11 +34,9 @@ RSpec.describe "Emergency", type: :request do
       it "creates an audit log" do
         expect {
           post emergency_path, params: { email: user.email, recovery_code: recovery_code }
-        }.to change(AuditLog, :count).by(1)
+        }.to change(AuditLog.for_action("emergency_stop"), :count).by(1)
 
-        audit = AuditLog.last
-        expect(audit.action).to eq("emergency_stop")
-        expect(audit.user).to eq(user)
+        expect(AuditLog.for_action("emergency_stop").last.user).to eq(user)
       end
 
       it "works with code without dashes" do

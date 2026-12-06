@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class RecipientsController < ApplicationController
+  include SecurityNotices
+
   # How long the author waits before sending a recipient another invite or
   # key update link. Each new link replaces the previous one, which the
   # recipient may be about to use, and every request is an email to them.
@@ -77,6 +79,8 @@ class RecipientsController < ApplicationController
           metadata: { recipient_id: @recipient.id },
           request: request
         )
+        # Named as the author knew the recipient, before this edit.
+        send_security_notice([ { kind: "recipient_email_changed", recipient_name: @recipient.name_before_last_save.presence } ])
 
         if @recipient.invited?
           send_invite
@@ -97,7 +101,17 @@ class RecipientsController < ApplicationController
   # DELETE /recipients/:id
   def destroy
     email = @recipient.email
+    recipient_id = @recipient.id
     @recipient.destroy!
+
+    AuditLog.log(
+      action: "recipient_removed",
+      user: current_user,
+      actor_type: "user",
+      metadata: { recipient_id: recipient_id },
+      request: request
+    )
+    send_security_notice([ { kind: "recipient_removed", recipient_name: @recipient.name.presence } ])
 
     flash[:notice] = "Recipient #{email} has been removed."
     redirect_to recipients_path

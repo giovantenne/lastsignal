@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your account was changed</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .notice {
+      background-color: #ecfeff;
+      border: 1px solid #a5f3fc;
+      border-radius: 6px;
+      padding: 12px;
+      margin: 20px 0;
+    }
+    .notice ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .warning {
+      background-color: #fef2f2;
+      border: 1px solid #fca5a5;
+      border-radius: 6px;
+      padding: 12px;
+      margin: 20px 0;
+    }
+    .warning p {
+      margin: 0 0 8px 0;
+    }
+    .warning p:last-child {
+      margin-bottom: 0;
+    }
+    .footer {
+      margin-top: 30px;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 12px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <h1>Your account was changed</h1>
+
+  <p>
+    <%= @changes.one? ? "This change was" : "These changes were" %> made to your <%= @app_name %> account on
+    <strong><%= @changed_at.utc.strftime("%B %d, %Y at %H:%M UTC") %></strong>:
+  </p>
+
+  <div class="notice">
+    <ul>
+      <% @changes.each do |change| %>
+        <li><%= change %></li>
+      <% end %>
+    </ul>
+  </div>
+
+  <p>If you made <%= @changes.one? ? "this change" : "these changes" %>, you don't need to do anything.</p>
+
+  <div class="warning">
+    <p>
+      <strong>If this wasn't you:</strong> someone else may have access to your email, or to a device where you are
+      signed in to <%= @app_name %>. <a href="<%= @login_url %>">Sign in</a>, check your account settings, recipients
+      and the audit log, and undo anything you did not do. Then secure your email account.
+    </p>
+    <% if @recovery_code_replaced %>
+      <p>Also generate a new recovery code from Account Settings.</p>
+    <% end %>
+    <p>
+      Your recovery code lets you stop delivery without access to your email, on the
+      <a href="<%= @emergency_url %>">emergency stop page</a>. Check-ins then stay paused until someone signs in and
+      resumes them. Keep the code somewhere other than your email.
+    </p>
+  </div>
+
+  <div class="footer">
+    <p><%= @app_name %> will never ask you for your passphrase or your recovery code by email.</p>
+    <p>This is an automated message from <%= @app_name %>. Please do not reply to this email.</p>
+  </div>
+</body>
+</html>

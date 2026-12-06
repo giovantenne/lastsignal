@@ -52,10 +52,10 @@ RSpec.describe "Accounts", type: :request do
 
       expect {
         post generate_external_checkin_token_account_path
-      }.to change(AuditLog, :count).by(1)
+      }.to change(AuditLog, :count).by(2)
 
       expect(response).to have_http_status(:ok)
-      expect(AuditLog.last.action).to eq("external_checkin_token_generated")
+      expect(AuditLog.order(:id).last(2).map(&:action)).to eq(%w[external_checkin_token_generated security_notice_sent])
       expect(response.headers["Cache-Control"]).to include("no-store")
 
       user.reload
@@ -73,10 +73,9 @@ RSpec.describe "Accounts", type: :request do
 
       expect {
         delete revoke_external_checkin_token_account_path
-      }.to change(AuditLog, :count).by(1)
+      }.to change(AuditLog.for_action("external_checkin_token_revoked"), :count).by(1)
 
       expect(response).to redirect_to(account_path)
-      expect(AuditLog.last.action).to eq("external_checkin_token_revoked")
 
       user.reload
       expect(user.external_checkin_token_digest).to be_nil
@@ -134,10 +133,12 @@ RSpec.describe "Accounts", type: :request do
     end
 
     context "with an invalid recovery code" do
-      it "changes nothing and shows an alert" do
+      it "changes nothing, logs the failed attempt and shows an alert" do
         expect {
           post reset_after_delivery_account_path, params: { recovery_code: "WRONG-CODE-0000-0000" }
-        }.not_to change(AuditLog, :count)
+        }.to change(AuditLog, :count).by(1)
+
+        expect(AuditLog.last.action).to eq("recovery_code_invalid")
 
         expect(user.reload.state).to eq("delivered")
         expect(response).to redirect_to(dashboard_path)

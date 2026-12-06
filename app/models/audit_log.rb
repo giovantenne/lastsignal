@@ -51,6 +51,14 @@ class AuditLog < ApplicationRecord
     recipient_key_update_refused
     key_update_token_invalid
     recipient_email_changed
+    recipient_removed
+    recovery_code_regenerated
+    recovery_code_acknowledged
+    recovery_code_invalid
+    trusted_contact_added
+    trusted_contact_changed
+    trusted_contact_removed
+    security_notice_sent
   ].freeze
 
   validates :actor_type, presence: true, inclusion: { in: ACTOR_TYPES }
@@ -80,7 +88,8 @@ class AuditLog < ApplicationRecord
 
   def self.sanitize_metadata(metadata)
     # Remove any sensitive keys that might accidentally be included
-    sensitive_keys = %w[password passphrase token secret key private]
+    # ("code" covers the recovery code)
+    sensitive_keys = %w[password passphrase token secret key private code]
 
     metadata.deep_stringify_keys.reject do |key, _|
       sensitive_keys.any? { |s| key.to_s.downcase.include?(s) }
