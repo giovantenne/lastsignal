@@ -58,6 +58,19 @@ RSpec.describe AccountMailer, type: :mailer do
         {},
         "A new external check-in token was created. Anyone who has it can check in for you. Any earlier token no longer works."
       ],
+      "external_checkin_token_revoked" => [
+        {},
+        "Your external check-in token was revoked. Check-ins sent with it no longer count."
+      ],
+      "emergency_stop" => [
+        {},
+        "The emergency stop was used with your recovery code. Check-ins are paused, and that code no longer " \
+          "works: you will be shown a new one the next time you sign in."
+      ],
+      "recipient_removed" => [
+        { recipient_name: "Anna" },
+        "Your recipient Anna was removed. Nothing will be delivered to them."
+      ],
       "trusted_contact_added" => [ {}, "A trusted contact was added." ],
       "trusted_contact_removed" => [ {}, "Your trusted contact was removed." ],
       "checkins_paused" => [

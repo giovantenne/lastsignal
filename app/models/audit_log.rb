@@ -51,6 +51,7 @@ class AuditLog < ApplicationRecord
     recipient_key_update_refused
     key_update_token_invalid
     recipient_email_changed
+    recipient_removed
     recovery_code_regenerated
     recovery_code_acknowledged
     recovery_code_invalid

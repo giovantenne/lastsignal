@@ -73,10 +73,9 @@ RSpec.describe "Accounts", type: :request do
 
       expect {
         delete revoke_external_checkin_token_account_path
-      }.to change(AuditLog, :count).by(1)
+      }.to change(AuditLog.for_action("external_checkin_token_revoked"), :count).by(1)
 
       expect(response).to redirect_to(account_path)
-      expect(AuditLog.last.action).to eq("external_checkin_token_revoked")
 
       user.reload
       expect(user.external_checkin_token_digest).to be_nil

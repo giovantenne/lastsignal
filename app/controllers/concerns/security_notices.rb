@@ -9,14 +9,15 @@ module SecurityNotices
 
   private
 
-  def send_security_notice(changes)
+  # user: the emergency stop is used without being signed in.
+  def send_security_notice(changes, user: current_user)
     return if changes.empty?
 
-    AccountMailer.security_notice(current_user, changes, Time.current).deliver_later
+    AccountMailer.security_notice(user, changes, Time.current).deliver_later
 
     AuditLog.log(
       action: "security_notice_sent",
-      user: current_user,
+      user: user,
       actor_type: "system",
       metadata: { changes: changes.map { |change| change[:kind] } },
       request: request

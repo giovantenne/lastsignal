@@ -132,6 +132,8 @@ class AccountsController < ApplicationController
       request: request
     )
 
+    send_security_notice([ { kind: "external_checkin_token_revoked" } ])
+
     flash[:notice] = "External check-in token revoked."
     redirect_to account_path
   end

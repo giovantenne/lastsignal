@@ -72,11 +72,49 @@ RSpec.describe "Security notices", type: :request do
   end
 
   describe "DELETE /account/revoke_external_checkin_token" do
-    it "does not email the author" do
+    it "emails the author" do
       user.generate_external_checkin_token!
 
       expect {
         delete revoke_external_checkin_token_account_path
+      }.to notice_with({ kind: "external_checkin_token_revoked" }).exactly(:once)
+
+      expect(entries("external_checkin_token_revoked").count).to eq(1)
+      expect_notice_logged("external_checkin_token_revoked")
+    end
+  end
+
+  describe "DELETE /recipients/:id" do
+    let!(:recipient) { create(:recipient, :accepted, user: user, name: "Anna") }
+
+    it "logs the removal and emails the author, naming the recipient but not their address" do
+      expect {
+        delete recipient_path(recipient)
+      }.to notice_with({ kind: "recipient_removed", recipient_name: "Anna" }).exactly(:once)
+
+      expect(Recipient.exists?(recipient.id)).to be false
+      expect(entries("recipient_removed").sole.metadata).to eq("recipient_id" => recipient.id)
+      expect_notice_logged("recipient_removed")
+    end
+  end
+
+  describe "POST /emergency" do
+    before { delete logout_path }
+
+    it "emails the author when the emergency stop is used, without the new code" do
+      code = user.generate_recovery_code!
+
+      expect {
+        post emergency_path, params: { email: user.email, recovery_code: code }
+      }.to notice_with({ kind: "emergency_stop" }).exactly(:once)
+
+      expect(user.reload).to be_paused
+      expect_notice_logged("emergency_stop")
+    end
+
+    it "sends nothing for a wrong code" do
+      expect {
+        post emergency_path, params: { email: user.email, recovery_code: "WRONG-CODE-0000-0000" }
       }.not_to have_enqueued_mail(AccountMailer, :security_notice)
     end
   end

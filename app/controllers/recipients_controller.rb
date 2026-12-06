@@ -101,7 +101,17 @@ class RecipientsController < ApplicationController
   # DELETE /recipients/:id
   def destroy
     email = @recipient.email
+    recipient_id = @recipient.id
     @recipient.destroy!
+
+    AuditLog.log(
+      action: "recipient_removed",
+      user: current_user,
+      actor_type: "user",
+      metadata: { recipient_id: recipient_id },
+      request: request
+    )
+    send_security_notice([ { kind: "recipient_removed", recipient_name: @recipient.name.presence } ])
 
     flash[:notice] = "Recipient #{email} has been removed."
     redirect_to recipients_path
