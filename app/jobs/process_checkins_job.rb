@@ -12,6 +12,7 @@ class ProcessCheckinsJob < ApplicationJob
     process_initial_attempts
     process_followup_attempts
     process_trusted_contact_pings
+    process_missed_deliveries
     process_delivery
 
     Rails.logger.info "[ProcessCheckinsJob] Completed check-in processing"
@@ -53,6 +54,23 @@ class ProcessCheckinsJob < ApplicationJob
         send_attempt(user)
         @processed_user_ids.add(user.id)
       end
+    end
+  end
+
+  # A delivered account whose recipients have no link means the delivery job
+  # did not do its work: it was lost, or the server stopped between deciding
+  # the delivery and handing the job to the queue. Start it again. The job
+  # skips recipients who already have a link, so this cannot send twice. The
+  # wait leaves a delivery that was just decided the time to run.
+  MISSED_DELIVERY_AFTER = 10.minutes
+
+  def process_missed_deliveries
+    User.delivered.where(delivered_at: ..MISSED_DELIVERY_AFTER.ago).find_each do |user|
+      next unless user.recipients_awaiting_delivery.exists?
+
+      Rails.logger.warn "[ProcessCheckinsJob] User #{user.id} is delivered but has recipients without a link, delivering again"
+
+      DeliverMessagesJob.perform_later(user.id)
     end
   end
 

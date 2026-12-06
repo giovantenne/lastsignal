@@ -35,6 +35,30 @@ RSpec.describe DeliverMessagesJob, type: :job do
       end
     end
 
+    # A reset after delivery revokes every link and makes the account active
+    # again. A delivery job still running must not make a new link after it.
+    context "when the account is reset while the job runs" do
+      let!(:recipient) { create(:recipient, :accepted, user: user) }
+      let!(:message) { create(:message, user: user) }
+      let!(:message_recipient) { create(:message_recipient, message: message, recipient: recipient) }
+
+      before do
+        allow(User).to receive(:find).and_wrap_original do |original, id|
+          loaded = original.call(id)
+          User.where(id: id).update_all(state: "active", delivered_at: nil)
+          loaded
+        end
+      end
+
+      it "creates no link and sends no email" do
+        expect {
+          DeliverMessagesJob.new.perform(user.id)
+        }.not_to change(DeliveryToken, :count)
+
+        expect(ActionMailer::MailDeliveryJob).not_to have_been_enqueued
+      end
+    end
+
     context "when user has multiple recipients with messages" do
       let!(:recipient1) { create(:recipient, :accepted, user: user) }
       let!(:recipient2) { create(:recipient, :accepted, user: user) }

@@ -168,11 +168,14 @@ class User < ApplicationRecord
       .exists?
   end
 
-  # Check-in confirmation resets the cycle
+  # Check-in confirmation resets the cycle.
+  # Like pausing and resuming below, it decides on the stored state, read
+  # under a lock: a request that loaded the user a moment before delivery
+  # must not write the account back out of the delivered state.
   def confirm_checkin!
-    return if delivered?
-
-    reset_checkin_cycle!
+    with_lock do
+      reset_checkin_cycle! unless delivered?
+    end
   end
 
   # Way out of the delivered state. Requires the recovery code (held offline)
@@ -219,28 +222,22 @@ class User < ApplicationRecord
   # Emergency stop using recovery code (no email required)
   # Sets state to paused since user likely lost email access
   def emergency_stop!
-    return if paused? || delivered?
-
-    update!(
-      state: :paused,
-      next_checkin_at: nil,
-      checkin_token_digest: nil,
-      checkin_attempts_sent: 0,
-      last_checkin_attempt_at: nil
-    )
+    pause!
   end
 
   # Pause check-ins (manual or via emergency stop)
   def pause!
-    return if paused? || delivered?
+    with_lock do
+      next if paused? || delivered?
 
-    update!(
-      state: :paused,
-      next_checkin_at: nil,
-      checkin_token_digest: nil,
-      checkin_attempts_sent: 0,
-      last_checkin_attempt_at: nil
-    )
+      update!(
+        state: :paused,
+        next_checkin_at: nil,
+        checkin_token_digest: nil,
+        checkin_attempts_sent: 0,
+        last_checkin_attempt_at: nil
+      )
+    end
   end
 
   # Resume check-ins (requires login, proving email access)
@@ -251,15 +248,23 @@ class User < ApplicationRecord
   end
 
   def resume_checkins_for_messages!
-    return if paused? || delivered?
-
-    confirm_checkin!
+    with_lock do
+      reset_checkin_cycle! unless paused? || delivered?
+    end
   end
 
   def next_attempt_due_at
     return nil unless last_checkin_attempt_at
 
     last_checkin_attempt_at + effective_checkin_attempt_interval_hours.hours
+  end
+
+  # Recipients who are owed a delivery link and have none: they hold a key,
+  # at least one message is sealed to it, and no link of theirs is active.
+  def recipients_awaiting_delivery
+    recipients.with_keys
+      .where(id: MessageRecipient.select(:recipient_id))
+      .where.not(id: DeliveryToken.active.select(:recipient_id))
   end
 
   def delivery_due_at
@@ -362,16 +367,20 @@ class User < ApplicationRecord
     end
   end
 
+  # Decides on the stored state too: counting the reminders again on an
+  # account that has meanwhile moved to grace would leave it there for good.
   def reschedule_next_checkin!
-    return unless active?
+    with_lock do
+      next unless active?
 
-    base_time = last_checkin_confirmed_at || Time.current
+      base_time = last_checkin_confirmed_at || Time.current
 
-    update_columns(
-      next_checkin_at: base_time + effective_checkin_interval_hours.hours,
-      checkin_attempts_sent: 0,
-      last_checkin_attempt_at: nil
-    )
+      update_columns(
+        next_checkin_at: base_time + effective_checkin_interval_hours.hours,
+        checkin_attempts_sent: 0,
+        last_checkin_attempt_at: nil
+      )
+    end
   end
 
   private
