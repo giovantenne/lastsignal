@@ -401,6 +401,7 @@ class User < ApplicationRecord
       checkin_attempts_sent: 0,
       last_checkin_attempt_at: nil
     )
+    TrustedContact.end_cycle_for(self)
   end
 
   def normalize_email

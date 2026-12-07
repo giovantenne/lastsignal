@@ -8,17 +8,8 @@ class TrustedContactsController < ApplicationController
   def show
     @trusted_contact = TrustedContact.find_by_token(params[:token])
 
-    if @trusted_contact.nil?
-      AuditLog.log(
-        action: "trusted_contact_token_invalid",
-        actor_type: "trusted_contact",
-        metadata: { reason: "not_found" },
-        request: request
-      )
-      flash[:alert] = "Invalid or expired trusted contact link."
-      redirect_to login_path
-      return
-    end
+    return refuse_link("not_found") if @trusted_contact.nil?
+    return refuse_link("no_delivery_pending", @trusted_contact.user) unless @trusted_contact.delivery_pending?
 
     @user = @trusted_contact.user
   end
@@ -27,43 +18,24 @@ class TrustedContactsController < ApplicationController
   def confirm
     trusted_contact = TrustedContact.find_by_token(params[:token])
 
-    if trusted_contact.nil?
-      AuditLog.log(
-        action: "trusted_contact_token_invalid",
-        actor_type: "trusted_contact",
-        metadata: { reason: "not_found" },
-        request: request
-      )
-      flash[:alert] = "Invalid or expired trusted contact link."
-      redirect_to login_path
-      return
-    end
+    return refuse_link("not_found") if trusted_contact.nil?
 
-    token_stale = false
+    refusal = nil
 
+    # Decided on what is stored now, under a lock: the link may have been
+    # used, withdrawn or replaced, and the owner may have checked in, since
+    # the page was opened.
     TrustedContact.transaction do
       trusted_contact.lock!
 
-      unless trusted_contact_token_current?(trusted_contact, params[:token])
-        token_stale = true
-        raise ActiveRecord::Rollback
-      end
+      refusal = "stale" unless trusted_contact_token_current?(trusted_contact, params[:token])
+      refusal ||= "no_delivery_pending" unless trusted_contact.delivery_pending?
+      raise ActiveRecord::Rollback if refusal
 
       trusted_contact.confirm!
     end
 
-    if token_stale
-      AuditLog.log(
-        action: "trusted_contact_token_invalid",
-        user: trusted_contact.user,
-        actor_type: "trusted_contact",
-        metadata: { reason: "stale" },
-        request: request
-      )
-      flash[:alert] = "Invalid or expired trusted contact link."
-      redirect_to login_path
-      return
-    end
+    return refuse_link(refusal, trusted_contact.user) if refusal
 
     AuditLog.log(
       action: "trusted_contact_pause_set",
@@ -95,6 +67,19 @@ class TrustedContactsController < ApplicationController
   end
 
   private
+
+  # One answer for every link that is not accepted, whatever the reason.
+  def refuse_link(reason, user = nil)
+    AuditLog.log(
+      action: "trusted_contact_token_invalid",
+      user: user,
+      actor_type: "trusted_contact",
+      metadata: { reason: reason },
+      request: request
+    )
+    flash[:alert] = "Invalid or expired trusted contact link."
+    redirect_to login_path
+  end
 
   def trusted_contact_token_current?(trusted_contact, raw_token)
     digest = trusted_contact.token_digest
