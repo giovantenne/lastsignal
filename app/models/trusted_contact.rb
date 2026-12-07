@@ -12,6 +12,7 @@ class TrustedContact < ApplicationRecord
             allow_nil: true
 
   before_validation :normalize_email
+  before_update :withdraw_authority, if: :will_save_change_to_email?
 
   validate :pause_duration_days_range
 
@@ -48,6 +49,19 @@ class TrustedContact < ApplicationRecord
     paused_until.present? && paused_until > now
   end
 
+  # The link pauses a delivery that is about to happen: it is accepted only
+  # while the account is in cooldown. Read from the database, not from a
+  # user loaded earlier or from an earlier answer to the same query.
+  def delivery_pending?
+    self.class.uncached { User.cooldown.exists?(user_id) }
+  end
+
+  # The owner checked in: whatever the contact was asked or has granted
+  # belongs to a cycle that is over.
+  def self.end_cycle_for(user)
+    where(user_id: user.id).update_all(token_digest: nil, token_expires_at: nil, paused_until: nil)
+  end
+
   def effective_pause_duration_hours
     pause_duration_hours || AppConfig.trusted_contact_default_pause_duration_hours
   end
@@ -56,6 +70,43 @@ class TrustedContact < ApplicationRecord
 
   def normalize_email
     self.email = email&.downcase&.strip
+  end
+
+  # A new address is a new person. The link sent to the previous one stops
+  # working in the same write that changes the address, and the record of
+  # having pinged them goes with it, so that the new contact is pinged if a
+  # delivery is pending. A pause the previous contact already granted is
+  # dropped too, except one that is holding back a pending delivery: that
+  # one runs its course, so that editing the contact can never start a
+  # delivery.
+  #
+  # This record may have been loaded before a ping or a confirmation that
+  # has been stored since. The columns are therefore written whatever this
+  # copy holds (a column that looks unchanged would be left out of the
+  # UPDATE), and the pause is read again from the database.
+  def withdraw_authority
+    withdrawn = %i[token_digest token_expires_at last_pinged_at last_confirmed_at]
+    withdrawn << :paused_until unless stored_pause_holds_a_delivery?
+
+    withdrawn.each do |attribute|
+      attribute_will_change!(attribute)
+      self[attribute] = nil
+    end
+  end
+
+  # A pause holds a pending delivery while it lasts, and after that until
+  # the periodic job has pinged the contact again, which is when the delivery
+  # clock restarts (ProcessCheckinsJob#process_trusted_contact_pings).
+  # Dropping it in between would let the next run deliver at once.
+  # Locked for databases that lock rows: a confirmation being stored must
+  # not be read past and then overwritten.
+  def stored_pause_holds_a_delivery?
+    paused_until, last_pinged_at = self.class.uncached do
+      self.class.where(id: id).lock.pick(:paused_until, :last_pinged_at)
+    end
+    return false if paused_until.blank? || !delivery_pending?
+
+    paused_until > Time.current || last_pinged_at.nil? || last_pinged_at < paused_until
   end
 
   def pause_duration_days_range

@@ -103,7 +103,7 @@ RSpec.describe "Referrer policy", type: :request do
     end
 
     it "sends the origin alone from the trusted contact page" do
-      raw_token = create(:trusted_contact, user: user).generate_token!
+      raw_token = create(:trusted_contact, user: create(:user, :in_cooldown)).generate_token!
 
       get trusted_contact_path(token: raw_token)
       expect(response).to have_http_status(:ok)

@@ -620,4 +620,68 @@ RSpec.describe User, type: :model do
       end
     end
   end
+
+  # A check-in by the owner is stronger evidence than anything the trusted
+  # contact can say: the link the contact holds and the pause they granted
+  # end with the cycle they were issued in.
+  describe "the trusted contact's part in a cycle" do
+    let(:user) { create(:user, :in_cooldown) }
+    let(:contact) { create(:trusted_contact, user: user, paused_until: 200.days.from_now) }
+    let!(:link) { contact.generate_token! }
+
+    def expect_contact_cycle_ended
+      expect(contact.reload).to have_attributes(token_digest: nil, token_expires_at: nil, paused_until: nil)
+      expect(TrustedContact.find_by_token(link)).to be_nil
+    end
+
+    it "ends when the owner checks in" do
+      user.confirm_checkin!
+
+      expect_contact_cycle_ended
+    end
+
+    it "leaves what a check-in returns as it was, with or without a contact" do
+      expect(user.confirm_checkin!).to be(true)
+      expect(create(:user, :in_cooldown).confirm_checkin!).to be(true)
+    end
+
+    it "ends when the owner resumes paused check-ins" do
+      user.pause!
+      expect(contact.reload.token_digest).to be_present
+
+      user.unpause!
+
+      expect_contact_cycle_ended
+    end
+
+    it "ends when a delivered account is reset" do
+      code = user.generate_recovery_code!
+      user.mark_delivered!
+
+      expect(user.reset_after_delivery!(recovery_code: code)).to be(true)
+
+      expect_contact_cycle_ended
+    end
+
+    it "is untouched by a check-in that is refused because the account is delivered" do
+      user.mark_delivered!
+
+      user.confirm_checkin!
+
+      expect(contact.reload.token_digest).to be_present
+      expect(contact.paused_until).to be_present
+    end
+
+    it "does not carry a pause into the next cycle" do
+      create(:message, :with_recipient, user: user)
+      user.confirm_checkin!
+
+      travel_to(60.days.from_now) do
+        user.update_columns(state: "cooldown", cooldown_warning_sent_at: 8.days.ago, last_checkin_attempt_at: 8.days.ago,
+                            checkin_attempts_sent: 3, next_checkin_at: 30.days.ago)
+
+        expect { ProcessCheckinsJob.new.perform }.to have_enqueued_job(DeliverMessagesJob)
+      end
+    end
+  end
 end
