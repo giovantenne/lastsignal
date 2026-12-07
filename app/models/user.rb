@@ -51,8 +51,12 @@ class User < ApplicationRecord
   validate :checkin_attempts_range
   validate :checkin_attempt_interval_days_range
 
+  # update_only: attributes sent without the contact's id edit the contact
+  # instead of replacing the record, so they go through what TrustedContact
+  # does when its address changes.
   accepts_nested_attributes_for :trusted_contact,
                                 allow_destroy: true,
+                                update_only: true,
                                 reject_if: :trusted_contact_blank?
 
   # Scopes for check-in processing
@@ -402,6 +406,7 @@ class User < ApplicationRecord
       last_checkin_attempt_at: nil
     )
     TrustedContact.end_cycle_for(self)
+    true
   end
 
   def normalize_email

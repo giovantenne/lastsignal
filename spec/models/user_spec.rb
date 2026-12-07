@@ -640,6 +640,11 @@ RSpec.describe User, type: :model do
       expect_contact_cycle_ended
     end
 
+    it "leaves what a check-in returns as it was, with or without a contact" do
+      expect(user.confirm_checkin!).to be(true)
+      expect(create(:user, :in_cooldown).confirm_checkin!).to be(true)
+    end
+
     it "ends when the owner resumes paused check-ins" do
       user.pause!
       expect(contact.reload.token_digest).to be_present

@@ -131,12 +131,105 @@ RSpec.describe "Trusted Contact", type: :request do
       expect(user.reload.delivery_due_at).to be < Time.current
 
       patch account_path, params: { user: { trusted_contact_attributes: { id: contact.id, email: "replacement@example.com" } } }
+      expect(response).to redirect_to(account_path)
+      expect(contact.reload.email).to eq("replacement@example.com")
 
       expect {
         ProcessCheckinsJob.new.perform
       }.not_to have_enqueued_job(DeliverMessagesJob)
       expect(user.reload).to be_cooldown
       expect(contact.reload.pause_active?).to be(true)
+    end
+
+    # A form sent without the contact's id used to replace the record, and
+    # with it the pause that was holding back the delivery.
+    it "edits the same contact when the form is sent without its id" do
+      create(:message, :with_recipient, user: user)
+      sign_in_as(user)
+      user.update_columns(state: "cooldown", cooldown_warning_sent_at: 20.days.ago, last_checkin_attempt_at: 20.days.ago,
+                          checkin_attempts_sent: 3, next_checkin_at: 40.days.ago)
+      contact.update_columns(token_digest: Digest::SHA256.hexdigest(former_link), token_expires_at: 6.days.from_now,
+                             paused_until: 3.days.from_now, last_pinged_at: 12.days.ago)
+
+      patch account_path, params: { user: { trusted_contact_attributes: { email: "replacement@example.com" } } }
+
+      expect(response).to redirect_to(account_path)
+      expect(TrustedContact.where(user: user).pluck(:id, :email)).to eq([ [ contact.id, "replacement@example.com" ] ])
+      expect(TrustedContact.find_by_token(former_link)).to be_nil
+      expect(contact.reload.pause_active?).to be(true)
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_job(DeliverMessagesJob)
+    end
+
+    it "does not restart the delivery clock when the former contact's pause had run out" do
+      create(:message, :with_recipient, user: user)
+      sign_in_as(user)
+      warned_at = 2.days.ago.change(usec: 0)
+      user.update_columns(state: "cooldown", cooldown_warning_sent_at: warned_at, last_checkin_attempt_at: 20.days.ago,
+                          checkin_attempts_sent: 3, next_checkin_at: 40.days.ago)
+      contact.update_columns(paused_until: 3.days.ago, last_pinged_at: 2.days.ago, last_confirmed_at: 12.days.ago)
+
+      patch account_path, params: { user: { trusted_contact_attributes: { id: contact.id, email: "replacement@example.com" } } }
+
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.to have_enqueued_mail(TrustedContactMailer, :ping).with(contact, anything)
+      expect(user.reload.cooldown_warning_sent_at).to eq(warned_at)
+    end
+  end
+
+  # What is true when the contact opens the page may no longer be true when
+  # they confirm: the decision is taken on what is stored once the contact's
+  # row is locked.
+  describe "when something changes between opening the link and confirming" do
+    let!(:raw_token) { contact.generate_token! }
+
+    # The block runs on the request's own connection, inside its transaction,
+    # so what it writes is rolled back with a refusal: only the refusal can
+    # be asserted here.
+    def just_before_the_lock
+      allow_any_instance_of(TrustedContact).to receive(:lock!).and_wrap_original do |original, *args|
+        yield
+        original.call(*args)
+      end
+    end
+
+    def expect_refused(reason)
+      post trusted_contact_confirm_path(token: raw_token)
+
+      expect(response).to redirect_to(login_path)
+      expect(contact.reload.paused_until).to be_nil
+      expect(AuditLog.for_action("trusted_contact_pause_set")).to be_empty
+      expect(invalid_link_entries(reason).map(&:user_id)).to eq([ user.id ])
+    end
+
+    it "refuses the link when the owner replaces the contact" do
+      just_before_the_lock { TrustedContact.find(contact.id).update!(email: "replacement@example.com") }
+
+      expect_refused("stale")
+    end
+
+    it "refuses the link when the owner checks in" do
+      just_before_the_lock { User.find(user.id).confirm_checkin! }
+
+      expect_refused("stale")
+    end
+
+    it "refuses the link when the delivery starts" do
+      just_before_the_lock { User.find(user.id).mark_delivered! }
+
+      expect_refused("no_delivery_pending")
+    end
+
+    it "refuses the link when the owner pauses check-ins" do
+      just_before_the_lock { User.find(user.id).pause! }
+
+      expect_refused("no_delivery_pending")
+    end
+
+    it "refuses a link that a new ping has replaced" do
+      just_before_the_lock { TrustedContact.find(contact.id).generate_token! }
+
+      expect_refused("stale")
     end
   end
 
@@ -176,7 +269,7 @@ RSpec.describe "Trusted Contact", type: :request do
       expect(contact.reload).to have_attributes(paused_until: nil, token_digest: nil)
     end
 
-    it "refuses the link when the owner checks in while the contact has the page open" do
+    it "refuses the link when the account left cooldown while the contact had the page open" do
       raw_token = contact.generate_token!
       get trusted_contact_path(token: raw_token)
       expect(response).to have_http_status(:ok)

@@ -94,7 +94,59 @@ RSpec.describe TrustedContact, type: :model do
       expect(contact.pause_active?).to be(true)
     end
 
-    it "does it in the write that changes the address" do
+    it "drops a pause that has run out, even while a delivery is pending" do
+      user.update_columns(state: "cooldown", cooldown_warning_sent_at: 10.days.ago)
+      contact.update_columns(paused_until: 1.day.ago)
+
+      contact.update!(email: "replacement@example.com")
+
+      expect(contact.reload.paused_until).to be_nil
+    end
+
+    # The request that changes the address may have loaded the contact before
+    # a ping or a confirmation that was stored in the meantime.
+    context "through a copy loaded before the link was issued" do
+      let(:user) { create(:user, :in_cooldown) }
+      let(:contact) { create(:trusted_contact, user: user, email: "former@example.com") }
+      let!(:former_link) { nil }
+
+      before { contact.update_columns(last_pinged_at: nil, last_confirmed_at: nil, paused_until: nil) }
+
+      it "still withdraws the link and the record of the ping" do
+        loaded_earlier = described_class.find(contact.id)
+        link = contact.generate_token!
+        contact.update!(last_pinged_at: Time.current)
+
+        loaded_earlier.update!(email: "replacement@example.com")
+
+        expect(described_class.find_by_token(link)).to be_nil
+        expect(contact.reload).to have_attributes(email: "replacement@example.com", token_digest: nil,
+                                                  token_expires_at: nil, last_pinged_at: nil)
+      end
+
+      it "still keeps a pause granted in the meantime that is holding back the delivery" do
+        loaded_earlier = described_class.find(contact.id)
+        contact.generate_token!
+        contact.confirm!
+
+        loaded_earlier.update!(email: "replacement@example.com")
+
+        expect(contact.reload.pause_active?).to be(true)
+        expect(contact.last_confirmed_at).to be_nil
+      end
+
+      it "still drops a pause granted in the meantime when no delivery is pending" do
+        loaded_earlier = described_class.find(contact.id)
+        contact.confirm!
+        user.update_columns(state: "paused")
+
+        loaded_earlier.update!(email: "replacement@example.com")
+
+        expect(contact.reload.paused_until).to be_nil
+      end
+    end
+
+    it "does not withdraw anything when the new address is not saved" do
       contact.email = "replacement@example.com"
       contact.pause_duration_hours = 1 # below the minimum: the record is not saved
 

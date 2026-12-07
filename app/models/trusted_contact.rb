@@ -51,9 +51,9 @@ class TrustedContact < ApplicationRecord
 
   # The link pauses a delivery that is about to happen: it is accepted only
   # while the account is in cooldown. Read from the database, not from a
-  # user loaded earlier.
+  # user loaded earlier or from an earlier answer to the same query.
   def delivery_pending?
-    User.cooldown.exists?(user_id)
+    self.class.uncached { User.cooldown.exists?(user_id) }
   end
 
   # The owner checked in: whatever the contact was asked or has granted
@@ -76,14 +76,28 @@ class TrustedContact < ApplicationRecord
   # working in the same write that changes the address, and the record of
   # having pinged them goes with it, so that the new contact is pinged if a
   # delivery is pending. A pause the previous contact already granted is
-  # dropped too, except while a delivery is pending: there it runs out on
-  # its own, so that editing the contact can never start a delivery.
+  # dropped too, except one that is holding back a pending delivery: that
+  # one runs out on its own, so that editing the contact can never start a
+  # delivery.
+  #
+  # This record may have been loaded before a ping or a confirmation that
+  # has been stored since. The columns are therefore written whatever this
+  # copy holds (a column that looks unchanged would be left out of the
+  # UPDATE), and the pause is read again from the database.
   def withdraw_authority
-    self.token_digest = nil
-    self.token_expires_at = nil
-    self.last_pinged_at = nil
-    self.last_confirmed_at = nil
-    self.paused_until = nil unless delivery_pending?
+    withdrawn = %i[token_digest token_expires_at last_pinged_at last_confirmed_at]
+    withdrawn << :paused_until unless stored_pause_holds_a_delivery?
+
+    withdrawn.each do |attribute|
+      attribute_will_change!(attribute)
+      self[attribute] = nil
+    end
+  end
+
+  def stored_pause_holds_a_delivery?
+    stored = self.class.uncached { self.class.where(id: id).pick(:paused_until) }
+
+    stored.present? && stored > Time.current && delivery_pending?
   end
 
   def pause_duration_days_range
