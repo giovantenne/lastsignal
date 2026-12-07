@@ -6,6 +6,8 @@ LastSignal is a self-hosted, email-first dead man's switch. You write encrypted 
 
 Website: [lastsignal.app](https://lastsignal.app)
 
+![The recipients page: three people who accepted their invite and one whose invite is pending](docs/screenshots/recipients.png)
+
 > [!IMPORTANT]
 > **LastSignal is open source and self-hosted.**
 > The authors do **not** offer any hosted service, SaaS, paid subscription, or commercial instance of LastSignal.
