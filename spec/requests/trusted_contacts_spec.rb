@@ -177,6 +177,43 @@ RSpec.describe "Trusted Contact", type: :request do
     end
   end
 
+  # A pause that ran out is followed, on the next run of the periodic job, by
+  # a new ping and a new deadline. An edit made before that run must not
+  # take the new deadline away.
+  describe "when the contact is replaced after a pause ran out and before the job has run" do
+    let(:contact) { create(:trusted_contact, user: user, email: "former@example.com") }
+
+    before do
+      create(:message, :with_recipient, user: user)
+      sign_in_as(user)
+      user.update_columns(state: "cooldown", cooldown_warning_sent_at: 30.days.ago, last_checkin_attempt_at: 30.days.ago,
+                          checkin_attempts_sent: 3, next_checkin_at: 50.days.ago)
+      contact.update_columns(paused_until: 10.minutes.ago, last_pinged_at: 16.days.ago, last_confirmed_at: 15.days.ago)
+    end
+
+    def expect_new_deadline_and_ping
+      expect {
+        ProcessCheckinsJob.new.perform
+      }.to have_enqueued_mail(TrustedContactMailer, :ping).with(contact, anything)
+
+      expect(DeliverMessagesJob).not_to have_been_enqueued
+      expect(user.reload).to be_cooldown
+      expect(user.cooldown_warning_sent_at).to be_within(1.minute).of(Time.current)
+    end
+
+    it "gives a new deadline when nothing is edited" do
+      expect_new_deadline_and_ping
+    end
+
+    it "gives the same new deadline when the address is changed first, and pings the replacement" do
+      patch account_path, params: { user: { trusted_contact_attributes: { id: contact.id, email: "replacement@example.com" } } }
+      expect(contact.reload).to have_attributes(email: "replacement@example.com", last_pinged_at: nil)
+
+      expect_new_deadline_and_ping
+      expect(contact.reload.token_digest).to be_present
+    end
+  end
+
   # What is true when the contact opens the page may no longer be true when
   # they confirm: the decision is taken on what is stored once the contact's
   # row is locked.
