@@ -7,7 +7,10 @@ LastSignal is a self-hosted, email-first dead man's switch. You write encrypted 
 Website: [lastsignal.app](https://lastsignal.app)
 
 
-https://github.com/user-attachments/assets/8dd9eea3-9869-427e-bb47-4a41c4ec0798
+
+
+https://github.com/user-attachments/assets/558661d7-698f-4db4-b8df-7a38da7cdd66
+
 
 
 > [!IMPORTANT]
