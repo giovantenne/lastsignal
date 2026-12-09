@@ -36,6 +36,36 @@ RSpec.describe TrustedContact, type: :model do
     end
   end
 
+  describe "#holds_delivery?" do
+    let(:contact) { create(:trusted_contact) }
+
+    it "is false without a pause" do
+      contact.update!(paused_until: nil, last_pinged_at: 1.day.ago)
+
+      expect(contact.holds_delivery?).to be(false)
+    end
+
+    it "is true while the pause lasts" do
+      contact.update!(paused_until: 1.hour.from_now, last_pinged_at: 2.days.ago)
+
+      expect(contact.holds_delivery?).to be(true)
+    end
+
+    it "is true after the pause, until the contact has been pinged again" do
+      contact.update!(paused_until: 1.hour.ago, last_pinged_at: 2.days.ago)
+      expect(contact.holds_delivery?).to be(true)
+
+      contact.update!(last_pinged_at: nil)
+      expect(contact.holds_delivery?).to be(true)
+    end
+
+    it "is false once the contact has been pinged after the pause" do
+      contact.update!(paused_until: 1.hour.ago, last_pinged_at: 1.minute.ago)
+
+      expect(contact.holds_delivery?).to be(false)
+    end
+  end
+
   describe "#delivery_pending?" do
     it "is true only while the account is in cooldown" do
       pending_states = %i[active in_grace in_cooldown paused delivered].select do |state|

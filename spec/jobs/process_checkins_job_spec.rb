@@ -242,6 +242,37 @@ RSpec.describe ProcessCheckinsJob, type: :job do
       expect(user_cooldown.reload.cooldown_warning_sent_at).to be_within(1.second).of(Time.current)
     end
 
+    # The ping step runs before the delivery step. A pause that is still
+    # running at the first and over at the second has not restarted the
+    # delivery clock yet: the clock shows the time from before the pause.
+    context "when the pause ends between the ping step and the delivery step" do
+      before do
+        user_cooldown.update_columns(cooldown_warning_sent_at: 30.days.ago)
+        contact.update!(last_pinged_at: 20.days.ago, last_confirmed_at: 15.days.ago, paused_until: 1.minute.from_now)
+      end
+
+      it "does not deliver in that run, and restarts the clock in the next one" do
+        job = ProcessCheckinsJob.new
+        allow(job).to receive(:process_delivery).and_wrap_original do |step|
+          travel 2.minutes
+          step.call
+        end
+
+        expect { job.perform }.not_to have_enqueued_job(DeliverMessagesJob)
+        expect(user_cooldown.reload).to be_cooldown
+
+        expect {
+          ProcessCheckinsJob.new.perform
+        }.to have_enqueued_mail(TrustedContactMailer, :ping).with(contact, anything)
+        expect(user_cooldown.reload).to be_cooldown
+        expect(user_cooldown.cooldown_warning_sent_at).to be_within(1.second).of(Time.current)
+
+        travel user_cooldown.effective_checkin_attempt_interval_hours.hours + 1.minute
+        expect { ProcessCheckinsJob.new.perform }.to have_enqueued_job(DeliverMessagesJob).with(user_cooldown.id)
+        expect(user_cooldown.reload).to be_delivered
+      end
+    end
+
     it "does not ping trusted contact while pause is active" do
       contact.update!(
         last_pinged_at: 5.days.ago,

@@ -84,9 +84,11 @@ class ProcessCheckinsJob < ApplicationJob
         next unless user.has_active_messages?
         next if user.delivery_due_at.nil? || user.delivery_due_at > Time.current
 
-        if user.trusted_contact_pause_active?
+        # Also a pause that has ended, until the contact is pinged again:
+        # one that ends between the ping step of this run and this step
+        # would otherwise deliver on a clock that has not been restarted.
+        if user.trusted_contact_holds_delivery?
           Rails.logger.info "[ProcessCheckinsJob] User #{user.id} delivery blocked by trusted contact pause"
-          contact = user.trusted_contact
           next
         end
 

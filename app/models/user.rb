@@ -282,6 +282,12 @@ class User < ApplicationRecord
     trusted_contact&.pause_active? || false
   end
 
+  # The trusted contact's pause is running, or has ended and the contact has
+  # not been pinged again yet (TrustedContact#holds_delivery?).
+  def trusted_contact_holds_delivery?
+    trusted_contact&.holds_delivery? || false
+  end
+
   def external_checkin_enabled?
     external_checkin_token_digest.present?
   end
