@@ -11,7 +11,7 @@ class AuthController < ApplicationController
 
   # POST /auth/magic_link
   def create
-    email = params[:email]&.downcase&.strip
+    email = form_value(:email)&.downcase&.strip
 
     if email.present? && email.match?(URI::MailTo::EMAIL_REGEXP)
       unless AppConfig.allowlisted_email?(email)

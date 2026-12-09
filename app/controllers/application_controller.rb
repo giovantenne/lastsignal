@@ -82,6 +82,16 @@ class ApplicationController < ActionController::Base
     head :unsupported_media_type unless request.form_data?
   end
 
+  # A field of the submitted form, and only of the form. `params` would take
+  # a field of the same name from the query string first, and the rate limit
+  # reads the form: "POST /emergency?email=victim" with another address in
+  # the form would act on the victim and be counted under the other address.
+  # Anything but text (a list, a nested field, an upload) is no value.
+  def form_value(name)
+    value = request.request_parameters[name.to_s]
+    value if value.is_a?(String)
+  end
+
   def prevent_authenticated_page_caching
     return unless request.format.html?
     return unless logged_in?

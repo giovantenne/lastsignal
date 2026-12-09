@@ -18,8 +18,8 @@ class EmergencyController < ApplicationController
   # POST /emergency
   # Validates email + recovery code and stops delivery
   def confirm
-    email = params[:email]&.downcase&.strip
-    recovery_code = params[:recovery_code]
+    email = @email = form_value(:email)&.downcase&.strip
+    recovery_code = form_value(:recovery_code)
 
     if email.blank? || recovery_code.blank?
       flash.now[:alert] = "Please enter both your email address and recovery code."

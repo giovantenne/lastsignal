@@ -24,6 +24,16 @@ class Rack::Attack
     def get_or_head?
       get? || head?
     end
+
+    # The email of a submitted form, as the action reads it
+    # (ApplicationController#form_value): from the form only, never from the
+    # query string, and only if it is text. Normalized, so that case and
+    # spaces do not make one address count as several. Bytes that are not
+    # valid text are left to Rails, which refuses the request.
+    def form_email
+      email = self.POST["email"]
+      email.downcase.strip.presence if email.is_a?(String) && email.valid_encoding?
+    end
   end
 
   # Use Redis for caching if available, otherwise use Rails cache
@@ -46,10 +56,7 @@ class Rack::Attack
   # Throttle magic link requests by email (prevents abuse with IP rotation)
   # Limit: 3 requests per email per hour
   throttle("magic_link/email", limit: 3, period: 3600) do |req|
-    if req.routed_path == "/auth/magic_link" && req.post?
-      # Normalize email to prevent bypass via case/whitespace
-      req.params["email"].to_s.downcase.strip.presence
-    end
+    req.form_email if req.routed_path == "/auth/magic_link" && req.post?
   end
 
   # Throttle magic link verification by IP
@@ -169,9 +176,7 @@ class Rack::Attack
   # Throttle emergency stop by email (prevents brute force across IPs)
   # Limit: 5 attempts per email per hour
   throttle("emergency/email", limit: 5, period: 3600) do |req|
-    if req.routed_path == "/emergency" && req.post?
-      req.params["email"].to_s.downcase.strip.presence
-    end
+    req.form_email if req.routed_path == "/emergency" && req.post?
   end
 
   # Throttle delivered-state reset by IP (recovery code brute force target)
