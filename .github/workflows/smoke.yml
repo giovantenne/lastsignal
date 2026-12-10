@@ -34,8 +34,20 @@ permissions:
 
 jobs:
   compose:
-    # On workflow_run only test an image that was actually published.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # On workflow_run, run only after an Image run that succeeded, belongs to
+    # this repository and was started by a push or by hand, which is how
+    # Image starts. The trigger above names the workflow, not its file, and
+    # this job checks out and runs the commit of the run that triggered it,
+    # with the caches of the default branch. A run started by a pull request
+    # (one that adds a workflow called "Image", for example) must never get
+    # that far. actions/checkout v7 refuses the commit of a fork pull request
+    # by itself in most cases; this condition does not depend on that.
+    if: >-
+      github.event_name != 'workflow_run' || (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+      )
     strategy:
       fail-fast: false
       matrix:
