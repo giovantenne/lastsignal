@@ -396,6 +396,83 @@ RSpec.describe ProcessCheckinsJob, type: :job do
     end
   end
 
+  # The state the upgrade to 1.2.2 leaves an account in when the date its
+  # owner was told may no longer hold.
+  describe "a cooldown without a delivery clock" do
+    let!(:user) do
+      create(:user, :in_cooldown, checkin_attempts: 3, checkin_attempt_interval_hours: 24,
+        last_checkin_attempt_at: 5.days.ago, cooldown_warning_sent_at: nil)
+    end
+
+    before do
+      create(:message, :with_recipient, user: user)
+    end
+
+    it "is not delivered, gets its final warning again, and is delivered one interval later" do
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning)
+      expect(user.reload).to be_cooldown
+      expect(user.checkin_attempts_sent).to eq(3)
+      expect(user.cooldown_warning_sent_at).to be_within(1.second).of(Time.current)
+
+      travel 5.minutes
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_mail(CheckinMailer)
+      expect(user.reload).to be_cooldown
+
+      travel 24.hours
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_job(DeliverMessagesJob).with(user.id)
+    end
+
+    it "pings the trusted contact with the new warning" do
+      contact = create(:trusted_contact, user: user)
+
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(TrustedContactMailer, :ping).with(contact, anything).once
+    end
+
+    it "sends one warning and one ping in the run, and nothing in the next" do
+      contact = create(:trusted_contact, user: user)
+      contact.update!(last_pinged_at: 5.days.ago, last_confirmed_at: 4.days.ago, paused_until: 1.day.ago)
+
+      expect { ProcessCheckinsJob.new.perform }
+        .to have_enqueued_mail(CheckinMailer).once
+        .and(have_enqueued_mail(TrustedContactMailer, :ping).once)
+
+      travel 5.minutes
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_mail
+      expect(user.reload).to be_cooldown
+    end
+
+    it "gives the final warning also to an account that has had more reminders than its setting asks for" do
+      user.update_columns(checkin_attempts_sent: 5)
+
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning).once
+      expect(user.reload).to have_attributes(state: "cooldown", checkin_attempts_sent: 3)
+    end
+
+    it "sends the next reminder itself when reminders are left and none has a time on record" do
+      user.update_columns(checkin_attempts: 5, last_checkin_attempt_at: nil)
+
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :grace_period_warning).once
+      expect(user.reload).to be_grace
+    end
+
+    it "leaves reminders that are still to be sent to their own time" do
+      user.update_columns(checkin_attempts: 5, last_checkin_attempt_at: 1.hour.ago)
+
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_mail(CheckinMailer)
+      expect(user.reload.cooldown_warning_sent_at).to be_nil
+
+      travel 24.hours
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :grace_period_warning)
+      expect(user.reload).to be_grace
+    end
+
+    it "does nothing for an account with no message to deliver" do
+      user.messages.destroy_all
+
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_mail(CheckinMailer)
+    end
+  end
+
   describe "one email per user per run" do
     it "sends only one email even if multiple phases would trigger" do
       # Simulate a user whose server was off for a long time:

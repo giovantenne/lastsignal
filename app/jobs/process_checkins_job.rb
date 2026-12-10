@@ -11,6 +11,7 @@ class ProcessCheckinsJob < ApplicationJob
 
     process_initial_attempts
     process_followup_attempts
+    process_cooldowns_without_clock
     process_trusted_contact_pings
     process_missed_deliveries
     process_delivery
@@ -54,6 +55,35 @@ class ProcessCheckinsJob < ApplicationJob
         # still gets its final warning: skipped here, it would stay where it
         # is for good, with no reminder and no delivery.
         next if user.cooldown? && user.checkin_attempts_sent.to_i >= user.effective_checkin_attempts
+
+        send_attempt(user)
+        @processed_user_ids.add(user.id)
+      end
+    end
+  end
+
+  # A cooldown with no delivery clock has no date that its owner was told
+  # and that still holds. The upgrade to 1.2.2 leaves accounts so when an
+  # earlier version may have let their date move (see the migration
+  # AnnounceAgainDeliveriesWhoseDateMayHaveMoved). Such an account is not
+  # delivered as it is: it gets its final warning again, the clock starts
+  # with it, and the delivery follows one attempt interval later, unless a
+  # trusted contact's pause holds it for longer. If reminders are still to
+  # be sent, those come first and the last of them is the final warning.
+  def process_cooldowns_without_clock
+    users = User.with_active_messages.where(state: :cooldown, cooldown_warning_sent_at: nil)
+
+    users.find_each do |user|
+      with_user_lock(user) do
+        next if @processed_user_ids.include?(user.id)
+        next unless user.cooldown? && user.cooldown_warning_sent_at.nil?
+        next unless user.has_active_messages?
+
+        # Reminders still to be sent are left to the follow-up step, which
+        # sends each when it is due. It goes by the time of the last one, so
+        # with no such time on record the next is sent here.
+        reminders_left = user.checkin_attempts_sent.to_i < user.effective_checkin_attempts
+        next if reminders_left && user.last_checkin_attempt_at.present?
 
         send_attempt(user)
         @processed_user_ids.add(user.id)
