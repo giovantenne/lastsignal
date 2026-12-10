@@ -22,6 +22,17 @@ RSpec.describe AccountMailer, type: :mailer do
       expect(mail.subject).to eq("Your #{AppConfig.smtp_from_name} account was changed")
     end
 
+    context "when the change counted as a check-in" do
+      let(:changes) { [ { kind: "trusted_contact_removed" }, { kind: "checkin_cycle_restarted" } ] }
+
+      it "says so, with the change" do
+        both_parts.each do |part|
+          expect(part.squish).to include("Your trusted contact was removed.")
+          expect(part.squish).to include("saving counted as a check-in: the reminders stopped and a new check-in cycle started.")
+        end
+      end
+    end
+
     it "renders both HTML and text parts" do
       expect(mail.body.parts.map(&:content_type)).to include(
         "text/plain; charset=UTF-8",

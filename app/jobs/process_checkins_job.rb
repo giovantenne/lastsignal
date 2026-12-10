@@ -48,8 +48,12 @@ class ProcessCheckinsJob < ApplicationJob
         next unless user.has_active_messages?
         next if user.next_attempt_due_at.nil? || user.next_attempt_due_at > Time.current
 
-        # Don't send more attempts if we've already reached the max
-        next if user.checkin_attempts_sent.to_i >= user.effective_checkin_attempts
+        # After the final warning comes the delivery, not another reminder.
+        # An account that has had every reminder its setting asks for and is
+        # not in cooldown (the setting was lowered after they were sent)
+        # still gets its final warning: skipped here, it would stay where it
+        # is for good, with no reminder and no delivery.
+        next if user.cooldown? && user.checkin_attempts_sent.to_i >= user.effective_checkin_attempts
 
         send_attempt(user)
         @processed_user_ids.add(user.id)
@@ -166,11 +170,13 @@ class ProcessCheckinsJob < ApplicationJob
   end
 
   def send_attempt(user)
+    # Never past the total: after a setting lowered below the reminders
+    # already sent, the next one is the final warning.
     attempt_total = user.effective_checkin_attempts
     previous_attempts = user.checkin_attempts_sent.to_i
-    attempt_number = previous_attempts + 1
+    attempt_number = [ previous_attempts + 1, attempt_total ].min
     now = Time.current
-    entering_cooldown = previous_attempts < attempt_total && attempt_number >= attempt_total
+    entering_cooldown = attempt_number >= attempt_total
 
     # State transitions:
     # - First reminder (attempt 1): stays in active
@@ -251,14 +257,12 @@ class ProcessCheckinsJob < ApplicationJob
         metadata: { delivery_due_at: user.delivery_due_at&.iso8601, attempt_number: attempt_number }
       )
 
-      if attempt_number == attempt_total
-        safe_audit_log(
-          action: "state_to_cooldown",
-          user: user,
-          actor_type: "system",
-          metadata: { attempt_number: attempt_number }
-        )
-      end
+      safe_audit_log(
+        action: "state_to_cooldown",
+        user: user,
+        actor_type: "system",
+        metadata: { attempt_number: attempt_number }
+      )
     end
   end
 

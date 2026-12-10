@@ -20,6 +20,13 @@
       </div>
     <% end %>
 
+    <% if @user.grace? || @user.cooldown? %>
+      <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        Reminders are running. Saving a change to the timing settings, or removing the trusted contact,
+        counts as a check-in: the reminders stop and a new check-in cycle starts.
+      </div>
+    <% end %>
+
     <div class="card card-pad">
       <h2 class="section-title mb-6">Timing Settings</h2>
       

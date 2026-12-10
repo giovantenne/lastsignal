@@ -361,6 +361,41 @@ RSpec.describe ProcessCheckinsJob, type: :job do
     end
   end
 
+  # Reachable before the account form restarted the cycle on such a change,
+  # so a database may hold accounts in this state.
+  describe "an account that has had more reminders than its setting now asks for" do
+    let!(:user) do
+      create(:user, :in_grace, checkin_attempts: 3, checkin_attempts_sent: 4, checkin_attempt_interval_hours: 24,
+        last_checkin_attempt_at: 2.days.ago)
+    end
+
+    before do
+      create(:message, :with_recipient, user: user)
+    end
+
+    it "gets its final warning and is delivered after the attempt interval" do
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning)
+      expect(user.reload).to be_cooldown
+      expect(user.checkin_attempts_sent).to eq(3)
+      expect(user.cooldown_warning_sent_at).to be_within(1.second).of(Time.current)
+
+      travel 5.minutes
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_mail(CheckinMailer)
+      expect(user.reload).to be_cooldown
+
+      travel 24.hours
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_job(DeliverMessagesJob).with(user.id)
+      expect(user.reload).to be_delivered
+    end
+
+    it "gets it too when exactly as many were sent" do
+      user.update_columns(checkin_attempts_sent: 3)
+
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning)
+      expect(user.reload).to be_cooldown
+    end
+  end
+
   describe "one email per user per run" do
     it "sends only one email even if multiple phases would trigger" do
       # Simulate a user whose server was off for a long time:

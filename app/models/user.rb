@@ -374,10 +374,36 @@ class User < ApplicationRecord
     update!(recovery_code_viewed_at: Time.current) unless recovery_code_viewed?
   end
 
-  def apply_checkin_setting_changes!
-    if (saved_change_to_checkin_interval_hours? || saved_change_to_checkin_attempts? ||
-        saved_change_to_checkin_attempt_interval_hours?) && active?
-      reschedule_next_checkin!
+  # What a saved account form means for the cycle in progress. Returns true
+  # when the cycle was started again.
+  #
+  # Active: the next check-in is rescheduled with the new settings.
+  #
+  # Grace or cooldown: the reminders already sent and the delivery date
+  # already announced were worked out with the old settings, and a trusted
+  # contact that is removed may have been holding the delivery. Carrying on
+  # from there with the new settings could deliver earlier than announced. The
+  # owner is here, changing how check-ins work, so the cycle starts again as
+  # it does after a check-in. A session can already pause check-ins
+  # altogether, so this hands it nothing new.
+  #
+  # Decided on the stored state, read under a lock, like the other ways out
+  # of grace and cooldown. The caller holds that lock from before the save
+  # (AccountsController#update): between the save and this, the periodic job
+  # could otherwise deliver on the new settings.
+  def apply_checkin_setting_changes!(trusted_contact_removed: false)
+    timing_changed = checkin_timing_changed?
+    return false unless timing_changed || trusted_contact_removed
+
+    with_lock do
+      if active?
+        reschedule_next_checkin! if timing_changed
+        false
+      elsif grace? || cooldown?
+        reset_checkin_cycle!
+      else
+        false
+      end
     end
   end
 
@@ -398,6 +424,24 @@ class User < ApplicationRecord
   end
 
   private
+
+  # Whether the last save changed a check-in setting as it takes effect: a
+  # blank setting stands for the default, so a default typed out or cleared
+  # changes nothing. The account's audit entry and security notice compare
+  # the same way, in the whole days the form writes, so a restart comes with
+  # both.
+  def checkin_timing_changed?
+    defaults = {
+      "checkin_interval_hours" => AppConfig.checkin_default_interval_hours,
+      "checkin_attempts" => AppConfig.checkin_default_attempts,
+      "checkin_attempt_interval_hours" => AppConfig.checkin_default_attempt_interval_hours
+    }
+
+    defaults.any? do |setting, default|
+      before, after = saved_changes[setting]
+      saved_changes.key?(setting) && (before || default) != (after || default)
+    end
+  end
 
   def reset_checkin_cycle!
     update!(
