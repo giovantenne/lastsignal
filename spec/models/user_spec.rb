@@ -511,6 +511,28 @@ RSpec.describe User, type: :model do
         expect(user.verify_recovery_code(old_code)).to be false
       end
 
+      # The controller loads the account, then asks for the stop. The
+      # periodic job may decide the delivery in between.
+      it "stops nothing and keeps the code when the delivery was decided after the account was loaded" do
+        user = create(:user, :in_cooldown)
+        code = user.generate_recovery_code!
+        described_class.find(user.id).mark_delivered!
+
+        expect(user.use_recovery_code!(code)).to be_nil
+        expect(user.reload).to be_delivered
+        expect(user.verify_recovery_code(code)).to be true
+      end
+
+      it "takes a code once, also through a copy loaded before it was used" do
+        user = create(:user, :in_cooldown)
+        code = user.generate_recovery_code!
+        loaded_earlier = described_class.find(user.id)
+        new_code = user.use_recovery_code!(code)
+
+        expect(loaded_earlier.use_recovery_code!(code)).to be_nil
+        expect(user.reload.verify_recovery_code(new_code)).to be true
+      end
+
       it "leaves the code of a delivered account as it is" do
         user = create(:user, :delivered)
         code = user.generate_recovery_code!

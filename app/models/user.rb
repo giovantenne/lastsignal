@@ -356,13 +356,27 @@ class User < ApplicationRecord
   # Not on a delivered account: nothing is left to stop there, and its code
   # must stay the one the owner holds, because signing in no longer shows a
   # new one and a reset or a deletion asks for it.
+  #
+  # One step under one lock, on the stored account: the code is checked, the
+  # state is read, check-ins are paused and the code is replaced. On a copy
+  # loaded earlier, a delivery decided in the meantime would be "stopped"
+  # after the fact (the pause skipped, the code replaced, success reported),
+  # and a code already used would be taken again.
   def use_recovery_code!(code)
-    return nil unless verify_recovery_code(code)
-    return nil if delivered?
+    with_lock do
+      next nil unless verify_recovery_code(code)
+      next nil if delivered?
 
-    emergency_stop!
-    generate_recovery_code!
+      @state_before_emergency_stop = state
+      emergency_stop!
+      generate_recovery_code!
+    end
   end
+
+  # The state the last emergency stop found the account in, for the audit
+  # log. `state_before_last_save` does not tell: the last save is the one of
+  # the new recovery code.
+  attr_reader :state_before_emergency_stop
 
   # Check if user has seen their recovery code
   def recovery_code_viewed?
