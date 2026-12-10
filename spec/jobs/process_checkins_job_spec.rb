@@ -408,6 +408,13 @@ RSpec.describe ProcessCheckinsJob, type: :job do
       create(:message, :with_recipient, user: user)
     end
 
+    it "puts the date in the warning itself, so the email does not depend on when it is rendered" do
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning).with(
+        user, an_instance_of(String),
+        attempt_number: 3, attempt_total: 3, delivery_due_at: a_value_within(1.second).of(24.hours.from_now)
+      )
+    end
+
     it "is not delivered, gets its final warning again, and is delivered one interval later" do
       expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning)
       expect(user.reload).to be_cooldown

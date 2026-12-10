@@ -231,13 +231,28 @@ class ProcessCheckinsJob < ApplicationJob
       cooldown_warning_sent_at: (entering_cooldown ? now : user.cooldown_warning_sent_at)
     )
 
+    # Each email is given the time it tells, which it must not read back
+    # from the account when it is rendered (see CheckinMailer).
+    #
+    # Handed to the queue inside the account's transaction, on purpose. If
+    # the queue refuses the email, the transaction rolls back and the next
+    # run tries again, so the delivery clock never starts on a warning that
+    # was not queued. The price is the opposite case: if the transaction
+    # fails after the queue has taken the email, the owner gets a warning
+    # for a step that was not stored, and another one from the next run.
     raw_token = generate_checkin_token(user)
     if attempt_number >= attempt_total
-      CheckinMailer.cooldown_warning(user, raw_token, attempt_number:, attempt_total:).deliver_later
+      CheckinMailer.cooldown_warning(
+        user, raw_token, attempt_number:, attempt_total:, delivery_due_at: user.delivery_due_at
+      ).deliver_later
     elsif attempt_number == 1
-      CheckinMailer.reminder(user, raw_token, attempt_number:, attempt_total:).deliver_later
+      CheckinMailer.reminder(
+        user, raw_token, attempt_number:, attempt_total:, next_attempt_at: user.next_attempt_due_at
+      ).deliver_later
     else
-      CheckinMailer.grace_period_warning(user, raw_token, attempt_number:, attempt_total:).deliver_later
+      CheckinMailer.grace_period_warning(
+        user, raw_token, attempt_number:, attempt_total:, next_attempt_at: user.next_attempt_due_at
+      ).deliver_later
     end
 
     log_attempt_audit(user, attempt_number:, attempt_total:)
