@@ -155,7 +155,12 @@ class ProcessCheckinsJob < ApplicationJob
         next unless should_ping
 
         send_trusted_contact_ping(contact)
-        user.update_column(:cooldown_warning_sent_at, Time.current) if pause_just_expired
+
+        # The delivery clock restarts at the instant of the ping, not a
+        # moment later: a clock later than the ping would make the ping look
+        # older than the cooldown, and the next run would ping again and
+        # replace the link that was just sent.
+        user.update_column(:cooldown_warning_sent_at, contact.last_pinged_at) if pause_just_expired
       end
     end
   end
@@ -179,11 +184,15 @@ class ProcessCheckinsJob < ApplicationJob
                   :grace
     end
 
+    # The delivery clock starts with the final warning, each time there is
+    # one. An owner who raises the number of reminders during cooldown gets
+    # more reminders and then a new final warning; the clock of the first
+    # one, kept, would deliver on the run after it.
     user.update_columns(
       state: new_state,
       last_checkin_attempt_at: now,
       checkin_attempts_sent: attempt_number,
-      cooldown_warning_sent_at: (entering_cooldown && user.cooldown_warning_sent_at.nil? ? now : user.cooldown_warning_sent_at)
+      cooldown_warning_sent_at: (entering_cooldown ? now : user.cooldown_warning_sent_at)
     )
 
     raw_token = generate_checkin_token(user)

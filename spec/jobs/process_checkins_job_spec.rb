@@ -273,6 +273,18 @@ RSpec.describe ProcessCheckinsJob, type: :job do
       end
     end
 
+    it "pings once after the pause, and the link of that ping keeps working" do
+      contact.update!(last_pinged_at: 20.days.ago, last_confirmed_at: 19.days.ago, paused_until: 4.days.ago)
+
+      ProcessCheckinsJob.new.perform
+      link_digest = contact.reload.token_digest
+      expect(user_cooldown.reload.cooldown_warning_sent_at).to eq(contact.last_pinged_at)
+
+      travel 5.minutes
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_mail(TrustedContactMailer, :ping)
+      expect(contact.reload.token_digest).to eq(link_digest)
+    end
+
     it "does not ping trusted contact while pause is active" do
       contact.update!(
         last_pinged_at: 5.days.ago,
@@ -283,6 +295,69 @@ RSpec.describe ProcessCheckinsJob, type: :job do
       expect {
         ProcessCheckinsJob.new.perform
       }.not_to have_enqueued_mail(TrustedContactMailer, :ping).with(contact, anything)
+    end
+  end
+
+  # Raising the number of reminders during cooldown brings more reminders
+  # (through grace, when more than one is added) and a new final warning. The
+  # delivery clock of the first cooldown must not decide the delivery after it.
+  describe "a number of reminders raised during cooldown" do
+    let!(:user) do
+      create(:user, :in_cooldown, checkin_attempts: 3, checkin_attempt_interval_hours: 24,
+        last_checkin_attempt_at: 3.days.ago, cooldown_warning_sent_at: 3.days.ago)
+    end
+
+    before do
+      create(:message, :with_recipient, user: user)
+      user.update!(checkin_attempts: 5)
+    end
+
+    it "starts the delivery clock again with the new final warning" do
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_job(DeliverMessagesJob)
+      expect(user.reload).to be_grace
+
+      travel 24.hours + 1.minute
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning)
+      expect(user.reload).to be_cooldown
+      expect(user.cooldown_warning_sent_at).to be_within(1.second).of(Time.current)
+
+      travel 5.minutes
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_job(DeliverMessagesJob)
+      expect(user.reload).to be_cooldown
+
+      travel 24.hours
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_job(DeliverMessagesJob).with(user.id)
+      expect(user.reload).to be_delivered
+    end
+
+    it "starts the clock again when one reminder is added and the account stays in cooldown" do
+      user.update!(checkin_attempts: 4)
+
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(CheckinMailer, :cooldown_warning)
+      expect(user.reload).to be_cooldown
+      expect(user.cooldown_warning_sent_at).to be_within(1.second).of(Time.current)
+
+      travel 5.minutes
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_job(DeliverMessagesJob)
+
+      travel 24.hours
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_job(DeliverMessagesJob).with(user.id)
+    end
+
+    it "does the same when a trusted contact's pause ended in the meantime" do
+      contact = create(:trusted_contact, user: user)
+      contact.update!(last_pinged_at: 3.days.ago, last_confirmed_at: 2.days.ago, paused_until: 12.hours.from_now)
+
+      ProcessCheckinsJob.new.perform
+      expect(user.reload).to be_grace
+
+      travel 24.hours + 1.minute
+      expect { ProcessCheckinsJob.new.perform }.to have_enqueued_mail(TrustedContactMailer, :ping).with(contact, anything)
+      expect(user.reload).to be_cooldown
+
+      travel 5.minutes
+      expect { ProcessCheckinsJob.new.perform }.not_to have_enqueued_job(DeliverMessagesJob)
+      expect(user.reload).to be_cooldown
     end
   end
 
