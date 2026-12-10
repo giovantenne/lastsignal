@@ -28,13 +28,48 @@ class AccountsController < ApplicationController
   # PATCH/PUT /account
   def update
     @user = current_user
-    settings_before = checkin_settings
-    trusted_contact_before = trusted_contact_settings
+    settings_before = trusted_contact_before = nil
+    saved = cycle_restarted = false
 
-    if @user.update(account_params)
-      @user.apply_checkin_setting_changes!
-      send_security_notice(log_account_changes(settings_before, trusted_contact_before))
-      flash[:notice] = "Your settings have been updated."
+    # One lock and one transaction for the save and for what it means for
+    # the cycle in progress (User#apply_checkin_setting_changes!). Between the
+    # two, the periodic job could deliver on the new settings; and it may
+    # have delivered since this request was let in.
+    User.transaction do
+      @user.lock!
+      next if @user.delivered?
+
+      settings_before = checkin_settings
+      trusted_contact_before = trusted_contact_settings
+
+      saved = @user.update(account_params)
+      raise ActiveRecord::Rollback unless saved
+
+      cycle_restarted = @user.apply_checkin_setting_changes!(
+        trusted_contact_removed: trusted_contact_before.present? && trusted_contact_settings.nil?
+      )
+    end
+
+    return prevent_delivered_actions if @user.delivered? && !saved
+
+    if saved
+      changes = log_account_changes(settings_before, trusted_contact_before)
+      changes << { kind: "checkin_cycle_restarted" } if cycle_restarted
+      send_security_notice(changes)
+
+      if cycle_restarted
+        AuditLog.log(
+          action: "checkin_confirmed",
+          user: @user,
+          actor_type: "user",
+          metadata: { next_checkin_at: @user.next_checkin_at&.iso8601, source: "account_settings" },
+          request: request
+        )
+        flash[:notice] = "Your settings have been updated. Saving them counted as a check-in: " \
+                         "the reminders have stopped and a new check-in cycle has started."
+      else
+        flash[:notice] = "Your settings have been updated."
+      end
       redirect_to account_path
     else
       flash.now[:alert] = "Please correct the errors below."

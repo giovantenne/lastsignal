@@ -56,6 +56,9 @@ class AccountMailer < ApplicationMailer
       "Your trusted contact's #{fields.to_sentence} #{fields.one? ? 'was' : 'were'} changed."
     when "trusted_contact_removed"
       "Your trusted contact was removed."
+    when "checkin_cycle_restarted"
+      "Reminders were running, so saving counted as a check-in: " \
+        "the reminders stopped and a new check-in cycle started."
     when "checkins_paused"
       "Check-ins were paused. No reminders will be sent and no messages will be delivered " \
         "until check-ins are resumed."

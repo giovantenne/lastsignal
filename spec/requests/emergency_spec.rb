@@ -124,6 +124,39 @@ RSpec.describe "Emergency", type: :request do
         }.not_to change(AuditLog.for_action("emergency_stop"), :count)
       end
 
+      # Between loading the account and stopping it, the periodic job may
+      # decide the delivery. The owner must not be told that it was stopped,
+      # nor lose the code that resets the account.
+      it "records the state the stop found the account in" do
+        cooldown_user = create(:user, :in_cooldown)
+        code = cooldown_user.generate_recovery_code!
+
+        post emergency_path, params: { email: cooldown_user.email, recovery_code: code }
+
+        expect(cooldown_user.reload).to be_paused
+        expect(AuditLog.for_action("emergency_stop").where(user: cooldown_user).sole.metadata).to eq("state_before" => "cooldown")
+      end
+
+      it "says so when the delivery is decided while the request is being handled" do
+        cooldown_user = create(:user, :in_cooldown)
+        code = cooldown_user.generate_recovery_code!
+        allow(User).to receive(:find_by).and_wrap_original do |find_by, *args, **kwargs|
+          find_by.call(*args, **kwargs).tap do |found|
+            User.where(id: found.id).update_all(state: "delivered", delivered_at: Time.current) if found && kwargs.key?(:email)
+          end
+        end
+
+        expect {
+          post emergency_path, params: { email: cooldown_user.email, recovery_code: code }
+        }.not_to change(AuditLog.for_action("emergency_stop"), :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("already been delivered")
+        expect(response.body).not_to include("Emergency Stop Successful")
+        expect(cooldown_user.reload).to be_delivered
+        expect(cooldown_user.verify_recovery_code(code)).to be true
+      end
+
       it "answers a wrong code as for any other account" do
         recovery_code
 

@@ -137,6 +137,84 @@ RSpec.describe "Rate limiting", type: :request do
       expect(response).to have_http_status(:too_many_requests)
     end
 
+    # Rails prefers a query string field to a form field of the same name,
+    # and the limit reads the form. The address in the query string must not
+    # be the one the action uses, or the limit would count another one.
+    it "does not take the email of a magic link request from the query string" do
+      victim = create(:user)
+
+      expect {
+        5.times do |n|
+          post "/auth/magic_link?email=#{CGI.escape(victim.email)}",
+            params: { email: "someone#{n}@example.com" }, env: { "REMOTE_ADDR" => "192.0.2.#{n}" }
+        end
+      }.not_to change { victim.magic_link_tokens.count }
+    end
+
+    it "does not take the email of an emergency stop attempt from the query string" do
+      victim = create(:user)
+      code = victim.generate_recovery_code!
+
+      7.times do |n|
+        post "/emergency?email=#{CGI.escape(victim.email)}",
+          params: { email: "someone#{n}@example.com", recovery_code: code }, env: { "REMOTE_ADDR" => "192.0.2.#{n}" }
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+
+      expect(victim.reload).not_to be_paused
+      expect(victim.verify_recovery_code(code)).to be(true)
+    end
+
+    it "counts an emergency stop attempt under the email of the form, whatever the query string says" do
+      user = create(:user)
+      attempt = { email: user.email, recovery_code: "WRONG-CODE-0000-0000" }
+
+      5.times { |n| post "/emergency?email=other#{n}@example.com", params: attempt, env: { "REMOTE_ADDR" => "192.0.2.#{n}" } }
+      expect(response).to have_http_status(:unprocessable_content)
+
+      post "/emergency?email=another@example.com", params: attempt, env: { "REMOTE_ADDR" => "198.51.100.10" }
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it "does not count a request under an email that only the query string carries" do
+      user = create(:user)
+
+      5.times do |n|
+        post "/auth/magic_link?email=#{CGI.escape(user.email)}", params: { note: "no email in the form" },
+          env: { "REMOTE_ADDR" => "192.0.2.#{n}" }
+        expect(response).to redirect_to(login_path)
+      end
+
+      expect {
+        3.times { |n| post "/auth/magic_link", params: { email: user.email }, env: { "REMOTE_ADDR" => "198.51.100.#{n}" } }
+      }.to have_enqueued_mail(AuthMailer, :magic_link).exactly(3).times
+    end
+
+    it "shows the email of the form again after a refused emergency stop, not the one in the query string" do
+      post "/emergency?email=query@example.com", params: { email: "form@example.com", recovery_code: "WRONG-CODE-0000-0000" }
+
+      expect(response.body).to include('value="form@example.com"')
+      expect(response.body).not_to include("query@example.com")
+    end
+
+    it "refuses an email that is not valid text, for both forms" do
+      [ "/auth/magic_link", "/emergency" ].each do |path|
+        post path, params: "email=%FF%FE%40example.com&recovery_code=WRONG-CODE-0000-0000",
+          headers: { "CONTENT_TYPE" => "application/x-www-form-urlencoded" }
+        expect(response).to have_http_status(:bad_request), "#{path} answered #{response.status}"
+      end
+    end
+
+    it "takes a list of emails as no email" do
+      expect {
+        post "/auth/magic_link", params: { email: [ "a@example.com" ] }
+      }.not_to have_enqueued_mail
+      expect(response).to redirect_to(login_path)
+
+      post "/emergency", params: { email: [ "a@example.com" ], recovery_code: "WRONG-CODE-0000-0000" }
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
     # The per-email limits read the address from the form body. Rails would
     # also accept it as JSON, where the limit cannot see it.
     it "refuses a magic link request that is not a form submission" do

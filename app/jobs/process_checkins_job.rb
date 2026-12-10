@@ -11,6 +11,7 @@ class ProcessCheckinsJob < ApplicationJob
 
     process_initial_attempts
     process_followup_attempts
+    process_cooldowns_without_clock
     process_trusted_contact_pings
     process_missed_deliveries
     process_delivery
@@ -48,8 +49,41 @@ class ProcessCheckinsJob < ApplicationJob
         next unless user.has_active_messages?
         next if user.next_attempt_due_at.nil? || user.next_attempt_due_at > Time.current
 
-        # Don't send more attempts if we've already reached the max
-        next if user.checkin_attempts_sent.to_i >= user.effective_checkin_attempts
+        # After the final warning comes the delivery, not another reminder.
+        # An account that has had every reminder its setting asks for and is
+        # not in cooldown (the setting was lowered after they were sent)
+        # still gets its final warning: skipped here, it would stay where it
+        # is for good, with no reminder and no delivery.
+        next if user.cooldown? && user.checkin_attempts_sent.to_i >= user.effective_checkin_attempts
+
+        send_attempt(user)
+        @processed_user_ids.add(user.id)
+      end
+    end
+  end
+
+  # A cooldown with no delivery clock has no date that its owner was told
+  # and that still holds. The upgrade to 1.2.2 leaves accounts so when an
+  # earlier version may have let their date move (see the migration
+  # AnnounceAgainDeliveriesWhoseDateMayHaveMoved). Such an account is not
+  # delivered as it is: it gets its final warning again, the clock starts
+  # with it, and the delivery follows one attempt interval later, unless a
+  # trusted contact's pause holds it for longer. If reminders are still to
+  # be sent, those come first and the last of them is the final warning.
+  def process_cooldowns_without_clock
+    users = User.with_active_messages.where(state: :cooldown, cooldown_warning_sent_at: nil)
+
+    users.find_each do |user|
+      with_user_lock(user) do
+        next if @processed_user_ids.include?(user.id)
+        next unless user.cooldown? && user.cooldown_warning_sent_at.nil?
+        next unless user.has_active_messages?
+
+        # Reminders still to be sent are left to the follow-up step, which
+        # sends each when it is due. It goes by the time of the last one, so
+        # with no such time on record the next is sent here.
+        reminders_left = user.checkin_attempts_sent.to_i < user.effective_checkin_attempts
+        next if reminders_left && user.last_checkin_attempt_at.present?
 
         send_attempt(user)
         @processed_user_ids.add(user.id)
@@ -84,9 +118,11 @@ class ProcessCheckinsJob < ApplicationJob
         next unless user.has_active_messages?
         next if user.delivery_due_at.nil? || user.delivery_due_at > Time.current
 
-        if user.trusted_contact_pause_active?
+        # Also a pause that has ended, until the contact is pinged again:
+        # one that ends between the ping step of this run and this step
+        # would otherwise deliver on a clock that has not been restarted.
+        if user.trusted_contact_holds_delivery?
           Rails.logger.info "[ProcessCheckinsJob] User #{user.id} delivery blocked by trusted contact pause"
-          contact = user.trusted_contact
           next
         end
 
@@ -153,17 +189,24 @@ class ProcessCheckinsJob < ApplicationJob
         next unless should_ping
 
         send_trusted_contact_ping(contact)
-        user.update_column(:cooldown_warning_sent_at, Time.current) if pause_just_expired
+
+        # The delivery clock restarts at the instant of the ping, not a
+        # moment later: a clock later than the ping would make the ping look
+        # older than the cooldown, and the next run would ping again and
+        # replace the link that was just sent.
+        user.update_column(:cooldown_warning_sent_at, contact.last_pinged_at) if pause_just_expired
       end
     end
   end
 
   def send_attempt(user)
+    # Never past the total: after a setting lowered below the reminders
+    # already sent, the next one is the final warning.
     attempt_total = user.effective_checkin_attempts
     previous_attempts = user.checkin_attempts_sent.to_i
-    attempt_number = previous_attempts + 1
+    attempt_number = [ previous_attempts + 1, attempt_total ].min
     now = Time.current
-    entering_cooldown = previous_attempts < attempt_total && attempt_number >= attempt_total
+    entering_cooldown = attempt_number >= attempt_total
 
     # State transitions:
     # - First reminder (attempt 1): stays in active
@@ -177,20 +220,39 @@ class ProcessCheckinsJob < ApplicationJob
                   :grace
     end
 
+    # The delivery clock starts with the final warning, each time there is
+    # one. An owner who raises the number of reminders during cooldown gets
+    # more reminders and then a new final warning; the clock of the first
+    # one, kept, would deliver on the run after it.
     user.update_columns(
       state: new_state,
       last_checkin_attempt_at: now,
       checkin_attempts_sent: attempt_number,
-      cooldown_warning_sent_at: (entering_cooldown && user.cooldown_warning_sent_at.nil? ? now : user.cooldown_warning_sent_at)
+      cooldown_warning_sent_at: (entering_cooldown ? now : user.cooldown_warning_sent_at)
     )
 
+    # Each email is given the time it tells, which it must not read back
+    # from the account when it is rendered (see CheckinMailer).
+    #
+    # Handed to the queue inside the account's transaction, on purpose. If
+    # the queue refuses the email, the transaction rolls back and the next
+    # run tries again, so the delivery clock never starts on a warning that
+    # was not queued. The price is the opposite case: if the transaction
+    # fails after the queue has taken the email, the owner gets a warning
+    # for a step that was not stored, and another one from the next run.
     raw_token = generate_checkin_token(user)
     if attempt_number >= attempt_total
-      CheckinMailer.cooldown_warning(user, raw_token, attempt_number:, attempt_total:).deliver_later
+      CheckinMailer.cooldown_warning(
+        user, raw_token, attempt_number:, attempt_total:, delivery_due_at: user.delivery_due_at
+      ).deliver_later
     elsif attempt_number == 1
-      CheckinMailer.reminder(user, raw_token, attempt_number:, attempt_total:).deliver_later
+      CheckinMailer.reminder(
+        user, raw_token, attempt_number:, attempt_total:, next_attempt_at: user.next_attempt_due_at
+      ).deliver_later
     else
-      CheckinMailer.grace_period_warning(user, raw_token, attempt_number:, attempt_total:).deliver_later
+      CheckinMailer.grace_period_warning(
+        user, raw_token, attempt_number:, attempt_total:, next_attempt_at: user.next_attempt_due_at
+      ).deliver_later
     end
 
     log_attempt_audit(user, attempt_number:, attempt_total:)
@@ -240,14 +302,12 @@ class ProcessCheckinsJob < ApplicationJob
         metadata: { delivery_due_at: user.delivery_due_at&.iso8601, attempt_number: attempt_number }
       )
 
-      if attempt_number == attempt_total
-        safe_audit_log(
-          action: "state_to_cooldown",
-          user: user,
-          actor_type: "system",
-          metadata: { attempt_number: attempt_number }
-        )
-      end
+      safe_audit_log(
+        action: "state_to_cooldown",
+        user: user,
+        actor_type: "system",
+        metadata: { attempt_number: attempt_number }
+      )
     end
   end
 

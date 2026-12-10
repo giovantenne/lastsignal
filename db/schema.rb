@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_120000) do
   create_table "audit_logs", force: :cascade do |t|
     t.string "action", null: false
     t.string "actor_type", null: false

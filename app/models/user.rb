@@ -282,6 +282,12 @@ class User < ApplicationRecord
     trusted_contact&.pause_active? || false
   end
 
+  # The trusted contact's pause is running, or has ended and the contact has
+  # not been pinged again yet (TrustedContact#holds_delivery?).
+  def trusted_contact_holds_delivery?
+    trusted_contact&.holds_delivery? || false
+  end
+
   def external_checkin_enabled?
     external_checkin_token_digest.present?
   end
@@ -350,13 +356,27 @@ class User < ApplicationRecord
   # Not on a delivered account: nothing is left to stop there, and its code
   # must stay the one the owner holds, because signing in no longer shows a
   # new one and a reset or a deletion asks for it.
+  #
+  # One step under one lock, on the stored account: the code is checked, the
+  # state is read, check-ins are paused and the code is replaced. On a copy
+  # loaded earlier, a delivery decided in the meantime would be "stopped"
+  # after the fact (the pause skipped, the code replaced, success reported),
+  # and a code already used would be taken again.
   def use_recovery_code!(code)
-    return nil unless verify_recovery_code(code)
-    return nil if delivered?
+    with_lock do
+      next nil unless verify_recovery_code(code)
+      next nil if delivered?
 
-    emergency_stop!
-    generate_recovery_code!
+      @state_before_emergency_stop = state
+      emergency_stop!
+      generate_recovery_code!
+    end
   end
+
+  # The state the last emergency stop found the account in, for the audit
+  # log. `state_before_last_save` does not tell: the last save is the one of
+  # the new recovery code.
+  attr_reader :state_before_emergency_stop
 
   # Check if user has seen their recovery code
   def recovery_code_viewed?
@@ -368,10 +388,36 @@ class User < ApplicationRecord
     update!(recovery_code_viewed_at: Time.current) unless recovery_code_viewed?
   end
 
-  def apply_checkin_setting_changes!
-    if (saved_change_to_checkin_interval_hours? || saved_change_to_checkin_attempts? ||
-        saved_change_to_checkin_attempt_interval_hours?) && active?
-      reschedule_next_checkin!
+  # What a saved account form means for the cycle in progress. Returns true
+  # when the cycle was started again.
+  #
+  # Active: the next check-in is rescheduled with the new settings.
+  #
+  # Grace or cooldown: the reminders already sent and the delivery date
+  # already announced were worked out with the old settings, and a trusted
+  # contact that is removed may have been holding the delivery. Carrying on
+  # from there with the new settings could deliver earlier than announced. The
+  # owner is here, changing how check-ins work, so the cycle starts again as
+  # it does after a check-in. A session can already pause check-ins
+  # altogether, so this hands it nothing new.
+  #
+  # Decided on the stored state, read under a lock, like the other ways out
+  # of grace and cooldown. The caller holds that lock from before the save
+  # (AccountsController#update): between the save and this, the periodic job
+  # could otherwise deliver on the new settings.
+  def apply_checkin_setting_changes!(trusted_contact_removed: false)
+    timing_changed = checkin_timing_changed?
+    return false unless timing_changed || trusted_contact_removed
+
+    with_lock do
+      if active?
+        reschedule_next_checkin! if timing_changed
+        false
+      elsif grace? || cooldown?
+        reset_checkin_cycle!
+      else
+        false
+      end
     end
   end
 
@@ -392,6 +438,24 @@ class User < ApplicationRecord
   end
 
   private
+
+  # Whether the last save changed a check-in setting as it takes effect: a
+  # blank setting stands for the default, so a default typed out or cleared
+  # changes nothing. The account's audit entry and security notice compare
+  # the same way, in the whole days the form writes, so a restart comes with
+  # both.
+  def checkin_timing_changed?
+    defaults = {
+      "checkin_interval_hours" => AppConfig.checkin_default_interval_hours,
+      "checkin_attempts" => AppConfig.checkin_default_attempts,
+      "checkin_attempt_interval_hours" => AppConfig.checkin_default_attempt_interval_hours
+    }
+
+    defaults.any? do |setting, default|
+      before, after = saved_changes[setting]
+      saved_changes.key?(setting) && (before || default) != (after || default)
+    end
+  end
 
   def reset_checkin_cycle!
     update!(

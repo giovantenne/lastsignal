@@ -49,6 +49,16 @@ class TrustedContact < ApplicationRecord
     paused_until.present? && paused_until > now
   end
 
+  # A pause holds a pending delivery while it lasts, and after that until
+  # the periodic job has pinged the contact again, which is when the delivery
+  # clock restarts (ProcessCheckinsJob#process_trusted_contact_pings). The
+  # clock still shows the time from before the pause until then, so a
+  # delivery decided on `pause_active?` alone would go out the moment the
+  # pause ends, without the new ping and the wait that follows it.
+  def holds_delivery?(now: Time.current)
+    pause_holds_delivery?(paused_until, last_pinged_at, now: now)
+  end
+
   # The link pauses a delivery that is about to happen: it is accepted only
   # while the account is in cooldown. Read from the database, not from a
   # user loaded earlier or from an earlier answer to the same query.
@@ -94,19 +104,23 @@ class TrustedContact < ApplicationRecord
     end
   end
 
-  # A pause holds a pending delivery while it lasts, and after that until
-  # the periodic job has pinged the contact again, which is when the delivery
-  # clock restarts (ProcessCheckinsJob#process_trusted_contact_pings).
-  # Dropping it in between would let the next run deliver at once.
-  # Locked for databases that lock rows: a confirmation being stored must
-  # not be read past and then overwritten.
+  # Whether the pause as stored holds a pending delivery (see
+  # `holds_delivery?`). Dropping it then would let the next run deliver at
+  # once. Locked for databases that lock rows: a confirmation being stored
+  # must not be read past and then overwritten.
   def stored_pause_holds_a_delivery?
     paused_until, last_pinged_at = self.class.uncached do
       self.class.where(id: id).lock.pick(:paused_until, :last_pinged_at)
     end
     return false if paused_until.blank? || !delivery_pending?
 
-    paused_until > Time.current || last_pinged_at.nil? || last_pinged_at < paused_until
+    pause_holds_delivery?(paused_until, last_pinged_at)
+  end
+
+  def pause_holds_delivery?(paused_until, last_pinged_at, now: Time.current)
+    return false if paused_until.blank?
+
+    paused_until > now || last_pinged_at.nil? || last_pinged_at < paused_until
   end
 
   def pause_duration_days_range
