@@ -41,6 +41,11 @@
           A friendly name to help you identify this recipient.
         </p>
       </div>
+
+      <div>
+        <%= f.label :locale, "Language of emails and pages", class: "form-label" %>
+        <%= f.select :locale, locale_options, {}, class: "form-field mt-1" %>
+      </div>
     </div>
 
     <section class="notice border-yellow-300 bg-yellow-50" aria-labelledby="privacy-notice-heading">

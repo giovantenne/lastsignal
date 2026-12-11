@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>You've been added as a recipient on <%= @app_name %></title>
+  <title><%= t(".title", app_name: @app_name) %></title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -49,53 +49,47 @@
   </style>
 </head>
 <body>
-  <h1>You've been added as a recipient</h1>
+  <h1><%= t(".heading") %></h1>
 
-  <p><strong><%= @sender.email %></strong> has added you as a recipient on <%= @app_name %>.</p>
+  <p><%= t(".added_you_html", sender: tag.strong(@sender.email), app_name: @app_name) %></p>
 
   <div class="info">
-    <strong>What is <%= @app_name %>?</strong>
+    <strong><%= t(".what_is_title", app_name: @app_name) %></strong>
     <p style="margin: 8px 0 0 0;">
-      <%= @app_name %> is a "dead man's switch" service. If <%= @sender.email %> stops checking in, 
-      any encrypted messages they've prepared for you will be delivered automatically.
+      <%= t(".what_is_body", app_name: @app_name, sender: @sender.email) %>
     </p>
   </div>
 
-  <h2>What you need to do</h2>
+  <h2><%= t(".todo_title") %></h2>
   <p>
-    To receive encrypted messages, you need to set up your encryption key. This involves creating 
-    a secure passphrase that only you will know.
+    <%= t(".todo_body") %>
   </p>
 
   <p>
-    <a href="<%= @invite_url %>" class="button" style="color: #ffffff !important;">Set Up Your Encryption Key</a>
+    <a href="<%= @invite_url %>" class="button" style="color: #ffffff !important;"><%= t(".button") %></a>
   </p>
 
-  <p><small>This invite link expires in <%= @expires_in_days %> days.</small></p>
+  <p><small><%= t(".expires", count: @expires_in_days) %></small></p>
 
   <div class="warning">
-    <strong>Important: Remember your passphrase!</strong>
+    <strong><%= t(".remember_title") %></strong>
     <p style="margin: 8px 0 0 0;">
-      Your passphrase is the only way to decrypt messages sent to you. We cannot recover it if you 
-      forget it. Write it down and store it somewhere safe.
+      <%= t(".remember_body") %>
     </p>
   </div>
 
   <div class="warning">
-    <strong>Security notice:</strong>
+    <strong><%= t(".security_title") %>:</strong>
     <p style="margin: 8px 0 0 0;">
-      <%= @app_name %> will never ask you to send your passphrase to anyone, by email or any other way.
-      You only ever type it on this site, at <strong><%= @site_address %></strong>: to open your messages
-      and, at most once, to update your encryption key if <%= @sender.email %> asks you to.
-      If you didn't expect this email or don't know <%= @sender.email %>, you can safely ignore it.
+      <%= t(".security_body_html", app_name: @app_name, site: tag.strong(@site_address), sender: @sender.email) %>
     </p>
   </div>
 
   <div class="footer">
     <% if AppConfig.privacy_policy_url %>
-      <p><a href="<%= AppConfig.privacy_policy_url %>">Privacy policy</a></p>
+      <p><a href="<%= AppConfig.privacy_policy_url %>"><%= t("recipient_mailer.footer.privacy_policy") %></a></p>
     <% end %>
-    <p>This is an automated message from <%= @app_name %>. Please do not reply to this email.</p>
+    <p><%= t("recipient_mailer.footer.automated", app_name: @app_name) %></p>
   </div>
 </body>
 </html>

@@ -1,31 +1,297 @@
-# Files in the config/locales directory are used for internationalization and
-# are automatically loaded by Rails. If you want to use locales other than
-# English, add the necessary files in this directory.
+# Texts for the people the account owner sends things to: recipients (the
+# invite, the key update and the delivery, pages and emails) and the trusted
+# contact (the ping email and its page). Each of them reads these in the
+# language the owner chose for them (Recipient#locale, TrustedContact#locale).
+# The owner's own pages and emails are in English and not translated yet.
 #
-# To use the locales, use `I18n.t`:
-#
-#     I18n.t "hello"
-#
-# In views, this is aliased to just `t`:
-#
-#     <%= t("hello") %>
-#
-# To use a different locale, set it with `I18n.locale`:
-#
-#     I18n.locale = :es
-#
-# This would use the information in config/locales/es.yml.
-#
-# To learn more about the API, please read the Rails Internationalization guide
-# at https://guides.rubyonrails.org/i18n.html.
+# Every key here must also be in the other locale files: see
+# spec/i18n/locale_files_spec.rb. Pages read the texts their scripts show
+# from the `script` keys.
 #
 # Be aware that YAML interprets the following case-insensitive strings as
 # booleans: `true`, `false`, `on`, `off`, `yes`, `no`. Therefore, these strings
-# must be quoted to be interpreted as strings. For example:
-#
-#     en:
-#       "yes": yup
-#       enabled: "ON"
+# must be quoted to be interpreted as strings.
 
 en:
-  hello: "Hello world"
+  # The language's own name, for the owner's language select.
+  language_name: "English"
+
+  time:
+    formats:
+      day: "%B %d, %Y"
+      day_and_time: "%B %d, %Y at %H:%M UTC"
+
+  layouts:
+    public:
+      meta_description: "Secure dead man's switch - Deliver encrypted messages to your loved ones"
+      logo_alt: "LastSignal logo"
+      security_notice_title: "Security Notice"
+      security_notice_body: "LastSignal will never ask you to send your passphrase by email or to anyone. You only type it on this site. Always verify you are on the correct website before entering any sensitive data."
+
+  invites:
+    notices:
+      invalid_link: "Invalid invite link."
+      already_accepted: "You've already accepted this invite."
+      expired: "This invite has expired. Please ask the sender to resend it."
+      expired_or_used: "This invite has expired or was already used."
+      missing_parameters: "Missing required parameters."
+      invalid_kdf_params: "Invalid key derivation parameters."
+      unsupported_key_version: "Unsupported key version. Please reload the page and try again."
+      registered: "Your encryption key has been registered."
+    show:
+      title: "Accept Invite - LastSignal"
+      heading: "Set Up Your Encryption Key"
+      added_you_html: "%{sender} has added you as a recipient on LastSignal."
+      what_is_title: "What is LastSignal?"
+      what_is_body: "LastSignal is a \"dead man's switch\" service. If the sender stops checking in regularly, encrypted messages they've prepared will be automatically delivered to you. You'll need your passphrase to decrypt and read these messages."
+      passphrase_label: "Create Your Passphrase"
+      passphrase_placeholder: "Enter a strong passphrase (min 12 characters)"
+      passphrase_help_html: "Use a mix of words, numbers, and symbols. Minimum 12 characters. This passphrase is %{never_sent}."
+      passphrase_never_sent: "never sent to our server"
+      confirm_label: "Confirm Passphrase"
+      confirm_placeholder: "Confirm your passphrase"
+      hint_label: "Passphrase Hint (Optional)"
+      hint_placeholder: "Example: First trip together + year"
+      hint_help_html: "This hint is %{not_encrypted} and is stored in plaintext on the server. It may be visible to the sender."
+      hint_not_encrypted: "not encrypted"
+      status_generating: "Generating encryption key..."
+      submit: "Generate Encryption Key"
+      success_title: "You're all set!"
+      success_body: "Your encryption key has been registered. When messages are delivered, you'll receive an email with a link to decrypt them using your passphrase."
+      warning_title: "Important: Remember your passphrase!"
+      warning_only_way_html: "Your passphrase is the %{only_way} to decrypt messages sent to you"
+      warning_only_way: "only way"
+      warning_cannot_recover: "We cannot recover or reset your passphrase - it never leaves your browser"
+      warning_write_down: "Write it down and store it somewhere safe"
+      warning_if_forgotten: "If you forget it, you will not be able to read any messages"
+      script:
+        too_short: "Passphrase must be at least 12 characters."
+        mismatch: "Passphrases do not match."
+        deriving: "Deriving encryption key (this may take a moment)..."
+        generating_keypair: "Generating keypair..."
+        registering: "Registering your key..."
+        register_failed: "Failed to register key"
+        generic_error: "An error occurred. Please try again."
+        unsupported_key_version: "Unsupported key version: %{version}"
+        rate_limited: "Rate limit exceeded. Please try again later."
+
+  key_updates:
+    notices:
+      link_locked: "This link no longer works because a wrong passphrase was entered too many times. Ask the sender to send you a new one."
+      link_invalid: "This link has expired or was already used. Ask the sender for a new one."
+      sender_delivered: "The sender's account is read-only now, so your key cannot be updated. Your messages still open with your passphrase."
+      unsupported_key_version: "Unsupported key version. Please reload the page and try again."
+      envelope_not_rewrapped: "Every message must be moved to the new key. Please reload the page and try again."
+      proof_invalid: "Your key could not be verified. Please reload the page and try again."
+      envelopes_changed: "Your messages changed while this page was open. Please reload the page and enter your passphrase again."
+      incomplete: "Your key could not be updated. Nothing was changed. Please try again later."
+      already_up_to_date: "Your key is already up to date."
+      expired: "This link has expired. Ask the sender for a new one."
+      malformed_parameters: "Missing or malformed parameters."
+      wrong_passphrase_locked: "That passphrase does not match your key, and this link allows no more tries, so it no longer works. Nothing was changed. Ask %{sender} to send you a new link."
+      wrong_passphrase:
+        one: "That passphrase does not match your key. Check it and try again: this link allows one more try."
+        other: "That passphrase does not match your key. Check it and try again: this link allows %{count} more tries."
+      not_saved: "Your key could not be updated, and nothing was changed. Please let %{sender} know: %{errors}"
+    show:
+      title: "Update Your Encryption Key - LastSignal"
+      heading: "Update Your Encryption Key"
+      asked_you_html: "%{sender} asked you to update the key that protects the messages they leave for you on LastSignal."
+      why_title: "What this does"
+      why_body: "When you accepted the invite, your browser made an encryption key from your passphrase. LastSignal now uses a newer kind of key, which also resists attacks by future quantum computers. Only you can make it, because it comes from your passphrase."
+      how_body_html: "Enter the passphrase you chose when you accepted the invite. Your browser checks it, makes the new key from it and moves the messages already waiting for you to the new key. %{stays_same} and never leaves this browser."
+      how_stays_same: "Your passphrase stays the same"
+      form_title: "Enter your passphrase"
+      passphrase_label: "Passphrase"
+      passphrase_placeholder: "The passphrase you chose when you accepted the invite"
+      hint_label: "Your hint"
+      status_checking: "Checking your passphrase..."
+      submit: "Update My Key"
+      success_title: "Your key is updated"
+      success_body: "There is nothing else to do, and you will not be asked to do this again: if another email asks you to update your key, check with %{sender} before you follow it. Keep your passphrase safe: it is still the one you will need to read the messages from %{sender}."
+      safety_title: "Before you type your passphrase"
+      safety_check_address_html: "Check that the address of this page starts with %{address}."
+      safety_unexpected: "If %{sender} did not tell you to expect this, or you already updated your key, ask them before you go on."
+      safety_never_asks: "LastSignal never asks you to send your passphrase by email or to anyone."
+      safety_cannot_remember: "If you cannot remember your passphrase, leave this page: nothing changes. Tell %{sender}, because you need it to read their messages."
+      safety_attempts: "After %{max} wrong passphrases this link stops working, and %{sender} has to send you a new one."
+      script:
+        enter_passphrase: "Please enter your passphrase."
+        checking: "Checking your passphrase (this may take a moment)..."
+        check_failed: "Your passphrase could not be checked. Please try again."
+        making_key: "Making your new key..."
+        moving_messages: "Moving your messages to the new key..."
+        rewrap_failed: "One of your messages could not be moved to the new key, so nothing was changed. Please let %{sender} know."
+        saving: "Saving your new key..."
+        confirm_failed: "We could not confirm that your key was updated. Reload this page to check."
+        generic_error: "Something went wrong. Reload this page to see whether your key was updated, and try again if it was not."
+        rate_limited: "Rate limit exceeded. Please try again later."
+
+  delivery:
+    notices:
+      invalid_link: "Invalid or revoked delivery link."
+    show:
+      title: "Your Messages - LastSignal"
+      heading: "You Have Messages"
+      from_html: "From: %{sender}"
+      pending_title: "Messages available later"
+      pending_intro: "Some messages have a delayed delivery and will become available on the dates shown below:"
+      available_on: "Message available on %{date}"
+      none_title: "No messages available yet"
+      none_body: "All your messages have a delayed delivery. Please check back on the dates shown above."
+      form_title: "Enter Your Passphrase"
+      form_intro: "To read your messages, enter the passphrase you created when you first set up your account. Your passphrase never leaves your browser."
+      passphrase_label: "Passphrase"
+      passphrase_placeholder: "Enter your passphrase"
+      hint_question: "Need a hint?"
+      hint_plaintext: "This hint is stored in plaintext on the server."
+      status_decrypting: "Decrypting messages..."
+      decrypted: "Messages decrypted successfully"
+      security_title: "Security information"
+      security_never_sent: "Your passphrase is never sent to our server"
+      security_never_ask: "We will never ask you to send your passphrase by email or to anyone"
+      security_in_browser: "Decryption happens entirely in your browser"
+      security_same_link: "You can access this page again using the same link"
+      script:
+        decrypt: "Decrypt Messages"
+        decrypting: "Decrypting..."
+        show_hint: "Show hint"
+        hide_hint: "Hide hint"
+        enter_passphrase: "Please enter your passphrase."
+        decrypting_messages: "Decrypting messages..."
+        fetching: "Fetching encrypted messages..."
+        fetch_failed: "Failed to fetch messages"
+        deriving: "Deriving encryption key..."
+        decrypting_message: "Decrypting message %{number}..."
+        message_failed: "Failed to decrypt. Passphrase may be incorrect."
+        none_decrypted: "Could not decrypt any messages. Please check your passphrase."
+        generic_error: "Failed to decrypt. Please check your passphrase."
+        untitled: "Untitled Message"
+
+  trusted_contacts:
+    notices:
+      invalid_link: "Invalid or expired trusted contact link."
+    show:
+      title: "Trusted Contact Confirmation - LastSignal"
+      heading: "Confirm status"
+      listed_you_html: "%{owner} listed you as a Trusted Contact. If they're alive but unable to respond, you can pause message delivery for a short period."
+      extends_html: "Confirming will extend delivery by %{duration}. This does not give you access to any messages."
+      # "days" also for one day, as the page has always said.
+      duration:
+        one: "%{count} days"
+        other: "%{count} days"
+      submit: "Confirm They're OK"
+    success:
+      title: "Confirmation Received - LastSignal"
+      heading: "Confirmation received"
+      paused_until_html: "Thanks for confirming. Delivery is paused until %{until}."
+      close_page: "You can close this page now."
+
+  recipient_mailer:
+    footer:
+      privacy_policy: "Privacy policy"
+      automated: "This is an automated message from %{app_name}. Please do not reply to this email."
+    invite:
+      subject: "%{sender} has added you as a recipient on %{app_name}"
+      title: "You've been added as a recipient on %{app_name}"
+      heading: "You've been added as a recipient"
+      added_you_html: "%{sender} has added you as a recipient on %{app_name}."
+      added_you: "%{sender} has added you as a recipient on %{app_name}."
+      what_is_title: "What is %{app_name}?"
+      what_is_body: "%{app_name} is a \"dead man's switch\" service. If %{sender} stops checking in, any encrypted messages they've prepared for you will be delivered automatically."
+      todo_title: "What you need to do"
+      todo_body: "To receive encrypted messages, you need to set up your encryption key. This involves creating a secure passphrase that only you will know."
+      button: "Set Up Your Encryption Key"
+      link_intro: "Set up your encryption key here:"
+      # "days" also for one day, as the email has always said.
+      expires:
+        one: "This invite link expires in %{count} days."
+        other: "This invite link expires in %{count} days."
+      remember_title: "Important: Remember your passphrase!"
+      remember_body: "Your passphrase is the only way to decrypt messages sent to you. We cannot recover it if you forget it. Write it down and store it somewhere safe."
+      security_title: "Security notice"
+      security_body_html: "%{app_name} will never ask you to send your passphrase to anyone, by email or any other way. You only ever type it on this site, at %{site}: to open your messages and, at most once, to update your encryption key if %{sender} asks you to. If you didn't expect this email or don't know %{sender}, you can safely ignore it."
+      security_body: "%{app_name} will never ask you to send your passphrase to anyone, by email or any other way. You only ever type it on this site, at %{site}: to open your messages and, at most once, to update your encryption key if %{sender} asks you to. If you didn't expect this email or don't know %{sender}, you can safely ignore it."
+    key_update_request:
+      subject: "%{sender} asks you to update your encryption key on %{app_name}"
+      title: "Please update your encryption key on %{app_name}"
+      heading: "Please update your encryption key"
+      asked_you_html: "%{sender} asked you to update the encryption key that protects the messages they leave for you on %{app_name}."
+      asked_you: "%{sender} asked you to update the encryption key that protects the messages they leave for you on %{app_name}."
+      why_title: "Why?"
+      why_body: "When you accepted the invite from %{sender}, your browser made an encryption key from your passphrase. %{app_name} now uses a newer kind of key, which also resists attacks by future quantum computers. Only you can make it, because it comes from your passphrase."
+      todo_title: "What you need to do"
+      todo_body: "Open the link below and enter the passphrase you chose when you accepted the invite. Your browser checks it and moves the messages waiting for you to the new key. Your passphrase stays the same, and it is never sent to us."
+      button: "Update Your Key"
+      copy_url: "Or copy and paste this URL into your browser:"
+      link_intro: "Update your key here:"
+      # "days" also for one day, as the email has always said.
+      expires:
+        one: "This link expires in %{count} days and works once."
+        other: "This link expires in %{count} days and works once."
+      security_title: "Security notice"
+      security_body_html: "%{app_name} will never ask you to send your passphrase by email or to anyone. Type it only on the page this link opens, whose address starts with %{site}. If %{sender} did not tell you to expect this email, check with them before you continue. This is done once: if you already updated your key and get an email like this one, do not follow it before asking them."
+      security_body: "%{app_name} will never ask you to send your passphrase by email or to anyone. Type it only on the page this link opens, whose address starts with %{site}. If %{sender} did not tell you to expect this email, check with them before you continue. This is done once: if you already updated your key and get an email like this one, do not follow it before asking them."
+      forgotten: "If you cannot remember your passphrase, nothing changes if you ignore this email, but please tell %{sender}: you need the passphrase to read their messages."
+    delivery:
+      subject:
+        one: "You have %{count} message waiting on %{app_name}"
+        other: "You have %{count} messages waiting on %{app_name}"
+      title: "You have messages waiting on %{app_name}"
+      heading:
+        one: "You have %{count} message waiting"
+        other: "You have %{count} messages waiting"
+      prepared_html:
+        one: "%{sender} prepared encrypted message for you on %{app_name}."
+        other: "%{sender} prepared encrypted messages for you on %{app_name}."
+      prepared:
+        one: "%{sender} prepared encrypted message for you on %{app_name}."
+        other: "%{sender} prepared encrypted messages for you on %{app_name}."
+      available_and_later: "%{available_now}, and %{later}."
+      available_now:
+        one: "%{count} message is available now"
+        other: "%{count} messages are available now"
+      later:
+        one: "%{count} will become available later"
+        other: "%{count} will become available later"
+      all_available:
+        one: "This message is now available."
+        other: "These messages are now available."
+      all_delayed:
+        one: "This message has a delayed delivery and will become available later."
+        other: "These messages have a delayed delivery and will become available later."
+      button_read:
+        one: "Read Your Message"
+        other: "Read Your Messages"
+      button_details: "View Details"
+      link_read:
+        one: "Read your message here:"
+        other: "Read your messages here:"
+      link_details: "View details here:"
+      delayed_title: "Messages with delayed delivery"
+      delayed_intro:
+        one: "The following message will become available on the dates shown:"
+        other: "The following messages will become available on the dates shown:"
+      untitled: "Untitled message"
+      passphrase_title: "You'll need your passphrase"
+      passphrase_body:
+        one: "To decrypt and read this message, you'll need to enter the passphrase you created when you first set up your account. If you've forgotten your passphrase, the message cannot be recovered."
+        other: "To decrypt and read these messages, you'll need to enter the passphrase you created when you first set up your account. If you've forgotten your passphrase, the messages cannot be recovered."
+      link_stays_active:
+        one: "This link will remain active so you can access your message at any time."
+        other: "This link will remain active so you can access your messages at any time."
+
+  trusted_contact_mailer:
+    ping:
+      subject: "Confirm %{owner} is safe"
+      title: "Confirm status"
+      heading: "Confirm %{owner} is okay"
+      listed_you_html: "You are listed as a Trusted Contact for %{owner} on %{app_name}."
+      listed_you: "You are listed as a Trusted Contact for %{owner} on %{app_name}."
+      missed_checkin: "They missed a check-in and asked you to confirm they're alive but temporarily unreachable."
+      what_it_does: "Clicking the button below will pause message delivery for a set period. You cannot read any messages or access the account."
+      what_it_does_text: "This pauses message delivery for a set period. You cannot read any messages or access the account."
+      button: "Confirm They're OK"
+      link_intro: "Confirm here:"
+      ignore: "If you cannot confirm, you can ignore this email."
+      sent_by: "This message was sent by %{app_name}."

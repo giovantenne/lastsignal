@@ -50,5 +50,13 @@ module LastsignalApp
 
     # Default queue name
     config.active_job.queue_name_prefix = "lastsignal"
+
+    # Recipients and trusted contacts read their pages and emails in the
+    # language the owner chose for them (Recipient#locale,
+    # TrustedContact#locale); everything else is in English. A text missing
+    # in another language is shown in English.
+    config.i18n.available_locales = [ :en, :it ]
+    config.i18n.default_locale = :en
+    config.i18n.fallbacks = [ :en ]
   end
 end

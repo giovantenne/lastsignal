@@ -283,6 +283,7 @@ class AccountsController < ApplicationController
         :name,
         :email,
         :pause_duration_days,
+        :locale,
         :_destroy
       ]
     )

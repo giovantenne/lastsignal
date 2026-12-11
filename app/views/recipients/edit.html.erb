@@ -35,6 +35,11 @@
             placeholder: "John Doe",
             class: "form-field mt-1" %>
       </div>
+
+      <div>
+        <%= f.label :locale, "Language of emails and pages", class: "form-label" %>
+        <%= f.select :locale, locale_options, {}, class: "form-field mt-1" %>
+      </div>
     </div>
 
     <% if @recipient.accepted? %>

@@ -12,24 +12,26 @@
 # it submits, and the server stores the result in one transaction
 # (Recipient#apply_key_update!).
 class KeyUpdatesController < ApplicationController
+  include PersonLocale
+
   layout "public"
   after_action :prevent_key_update_caching
 
+  # The answer to a link that identifies no recipient (or no longer does), so
+  # always in English (PersonLocale).
   INVALID_LINK = "This key update link is not valid. It may have been used already or replaced by a newer one."
-  LOCKED_LINK = "This link no longer works because a wrong passphrase was entered too many times. " \
-                "Ask the sender to send you a new one."
 
+  # The status and the text (key_updates.notices.*) for each reason a key
+  # update is refused.
   REFUSALS = {
-    link_invalid: [ :gone, "This link has expired or was already used. Ask the sender for a new one." ],
-    link_locked: [ :gone, LOCKED_LINK ],
-    sender_delivered: [ :forbidden, "The sender's account is read-only now, so your key cannot be updated. " \
-                                    "Your messages still open with your passphrase." ],
-    unsupported_key_version: [ :unprocessable_entity, "Unsupported key version. Please reload the page and try again." ],
-    envelope_not_rewrapped: [ :unprocessable_entity, "Every message must be moved to the new key. Please reload the page and try again." ],
-    proof_invalid: [ :unprocessable_entity, "Your key could not be verified. Please reload the page and try again." ],
-    envelopes_changed: [ :conflict, "Your messages changed while this page was open. " \
-                                    "Please reload the page and enter your passphrase again." ],
-    incomplete: [ :internal_server_error, "Your key could not be updated. Nothing was changed. Please try again later." ]
+    link_invalid: :gone,
+    link_locked: :gone,
+    sender_delivered: :forbidden,
+    unsupported_key_version: :unprocessable_entity,
+    envelope_not_rewrapped: :unprocessable_entity,
+    proof_invalid: :unprocessable_entity,
+    envelopes_changed: :conflict,
+    incomplete: :internal_server_error
   }.freeze
 
   # GET /key_update/:token
@@ -43,14 +45,16 @@ class KeyUpdatesController < ApplicationController
       return
     end
 
+    speak_to(@recipient)
+
     unless @recipient.key_update_valid?
       log_invalid_token(invalid_link_reason(@recipient), user: @recipient.user)
       if @recipient.accepted? && !@recipient.needs_key_update?
-        flash[:notice] = "Your key is already up to date."
+        flash[:notice] = t("key_updates.notices.already_up_to_date")
       elsif @recipient.key_update_locked?
-        flash[:alert] = LOCKED_LINK
+        flash[:alert] = t("key_updates.notices.link_locked")
       else
-        flash[:alert] = "This link has expired. Ask the sender for a new one."
+        flash[:alert] = t("key_updates.notices.expired")
       end
       redirect_to login_path
       return
@@ -58,7 +62,7 @@ class KeyUpdatesController < ApplicationController
 
     if @recipient.user.delivered?
       log_invalid_token("sender_delivered", user: @recipient.user)
-      flash[:alert] = REFUSALS[:sender_delivered].last
+      flash[:alert] = t("key_updates.notices.sender_delivered")
       redirect_to login_path
       return
     end
@@ -83,8 +87,10 @@ class KeyUpdatesController < ApplicationController
       return
     end
 
+    speak_to(recipient)
+
     unless params[:proof_b64u].is_a?(String)
-      render json: { error: "Missing or malformed parameters." }, status: :unprocessable_entity
+      render json: { error: t("key_updates.notices.malformed_parameters") }, status: :unprocessable_entity
       return
     end
 
@@ -121,11 +127,13 @@ class KeyUpdatesController < ApplicationController
       return
     end
 
+    speak_to(recipient)
+
     envelopes = parse_envelopes(params[:envelopes])
     key_version = Integer(params[:key_version].to_s, exception: false)
 
     if envelopes.nil? || !params[:public_key_b64u].is_a?(String) || !params[:proof_b64u].is_a?(String)
-      render json: { error: "Missing or malformed parameters." }, status: :unprocessable_entity
+      render json: { error: t("key_updates.notices.malformed_parameters") }, status: :unprocessable_entity
       return
     end
 
@@ -153,7 +161,7 @@ class KeyUpdatesController < ApplicationController
     if e.reason == :proof_invalid && e.attempts_left.zero?
       log_refusal(recipient, "proof_invalid")
       log_link_locked(recipient)
-      render json: { error: LOCKED_LINK, locked: true }, status: :gone
+      render json: { error: t("key_updates.notices.link_locked"), locked: true }, status: :gone
       return
     end
 
@@ -161,8 +169,9 @@ class KeyUpdatesController < ApplicationController
   rescue ActiveRecord::RecordInvalid => e
     log_refusal(recipient, "invalid")
     render json: {
-      error: "Your key could not be updated, and nothing was changed. Please let #{recipient.user.email} know: " +
-             (e.record&.errors&.full_messages.presence || [ e.message ]).to_sentence
+      error: t("key_updates.notices.not_saved",
+               sender: recipient.user.email,
+               errors: (e.record&.errors&.full_messages.presence || [ e.message ]).to_sentence)
     }, status: :unprocessable_entity
   rescue ActiveRecord::RecordNotFound
     # The author removed the recipient between the lookup and the update.
@@ -175,13 +184,13 @@ class KeyUpdatesController < ApplicationController
   # Answers a refused key update request with the message for its reason.
   # locked tells the page that this link will not work again.
   def refuse(recipient, reason)
-    status, message = REFUSALS.fetch(reason)
+    status = REFUSALS.fetch(reason)
     case reason
     when :link_invalid then log_invalid_token("stale", user: recipient.user)
     when :link_locked then log_invalid_token("locked", user: recipient.user)
     else log_refusal(recipient, reason.to_s)
     end
-    render json: { error: message, locked: reason == :link_locked }, status: status
+    render json: { error: t("key_updates.notices.#{reason}"), locked: reason == :link_locked }, status: status
   end
 
   def invalid_link_reason(recipient)
@@ -195,14 +204,10 @@ class KeyUpdatesController < ApplicationController
   # the number left tells them nothing about the passphrase; it tells the
   # recipient to take care before the link stops working.
   def wrong_passphrase_message(attempts_left, sender_email)
-    case attempts_left
-    when 0
-      "That passphrase does not match your key, and this link allows no more tries, so it no longer works. " \
-        "Nothing was changed. Ask #{sender_email} to send you a new link."
-    when 1
-      "That passphrase does not match your key. Check it and try again: this link allows one more try."
+    if attempts_left.zero?
+      t("key_updates.notices.wrong_passphrase_locked", sender: sender_email)
     else
-      "That passphrase does not match your key. Check it and try again: this link allows #{attempts_left} more tries."
+      t("key_updates.notices.wrong_passphrase", count: attempts_left)
     end
   end
 

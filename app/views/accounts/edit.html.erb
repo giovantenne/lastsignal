@@ -171,6 +171,10 @@
                 Leave empty for default.
               </p>
             </div>
+            <div>
+              <%= tc.label :locale, "Language of emails and pages", class: "block text-sm font-medium text-gray-700" %>
+              <%= tc.select :locale, locale_options, {}, class: "form-field mt-1" %>
+            </div>
           </div>
 
           <% if tc.object&.persisted? %>

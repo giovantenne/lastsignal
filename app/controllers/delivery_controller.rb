@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class DeliveryController < ApplicationController
+  include PersonLocale
+
   layout "public"
   after_action :prevent_delivery_caching
 
@@ -15,13 +17,14 @@ class DeliveryController < ApplicationController
         metadata: { reason: "not_found" },
         request: request
       )
-      flash[:alert] = "Invalid or revoked delivery link."
+      flash[:alert] = t("delivery.notices.invalid_link")
       redirect_to login_path
       return
     end
 
     @recipient = @delivery_token.recipient
     @sender = @recipient.user
+    speak_to(@recipient)
 
     # Get message recipients with their availability status
     @message_recipients = @recipient.message_recipients
@@ -60,7 +63,7 @@ class DeliveryController < ApplicationController
         metadata: { reason: "not_found" },
         request: request
       )
-      render json: { error: "Invalid or revoked delivery link." }, status: :not_found
+      render json: { error: t("delivery.notices.invalid_link") }, status: :not_found
       return
     end
 

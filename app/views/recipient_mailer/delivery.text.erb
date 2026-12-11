@@ -1,39 +1,39 @@
-You have <%= @total_count %> message<%= 's' if @total_count > 1 %> waiting on <%= @app_name %>
+<%= t(".subject", count: @total_count, app_name: @app_name) %>
 <%= "=" * 50 %>
 
-<%= @sender.email %> prepared encrypted message<%= 's' if @total_count > 1 %> for you on <%= @app_name %>.
+<%= t(".prepared", count: @total_count, sender: @sender.email, app_name: @app_name) %>
 <% if @available_count > 0 && @delayed_message_recipients.any? -%>
-<%= @available_count %> message<%= 's' if @available_count > 1 %> <%= @available_count > 1 ? 'are' : 'is' %> available now, and <%= @delayed_message_recipients.count %> will become available later.
+<%= t(".available_and_later", available_now: t(".available_now", count: @available_count), later: t(".later", count: @delayed_message_recipients.count)) %>
 <% elsif @available_count > 0 -%>
-<%= @available_count > 1 ? 'These messages are' : 'This message is' %> now available.
+<%= t(".all_available", count: @available_count) %>
 <% else -%>
-<%= @delayed_message_recipients.count > 1 ? 'These messages have' : 'This message has' %> a delayed delivery and will become available later.
+<%= t(".all_delayed", count: @delayed_message_recipients.count) %>
 <% end -%>
 
-<%= @available_count > 0 ? "Read your message#{'s' if @available_count > 1}" : "View details" %> here:
+<%= @available_count > 0 ? t(".link_read", count: @available_count) : t(".link_details") %>
 <%= @delivery_url %>
 <% if @delayed_message_recipients.any? %>
 
 ---
 
-MESSAGES WITH DELAYED DELIVERY
-The following message<%= 's' if @delayed_message_recipients.count > 1 %> will become available on the dates shown:
+<%= t(".delayed_title").upcase %>
+<%= t(".delayed_intro", count: @delayed_message_recipients.count) %>
 <% @delayed_message_recipients.each do |mr| %>
-- <%= mr.message.label.presence || "Untitled message" %> — <%= mr.available_at.strftime("%B %d, %Y") %>
+- <%= mr.message.label.presence || t(".untitled") %> — <%= l(mr.available_at, format: :day) %>
 <% end %>
 <% end %>
 
 ---
 
-YOU'LL NEED YOUR PASSPHRASE
-To decrypt and read <%= @total_count > 1 ? 'these messages' : 'this message' %>, you'll need to enter the passphrase you created when you first set up your account. If you've forgotten your passphrase, the message<%= 's' if @total_count > 1 %> cannot be recovered.
+<%= t(".passphrase_title").upcase %>
+<%= t(".passphrase_body", count: @total_count) %>
 
 ---
 
-This is an automated message from <%= @app_name %>. Please do not reply to this email.
+<%= t("recipient_mailer.footer.automated", app_name: @app_name) %>
 
-This link will remain active so you can access your message<%= 's' if @total_count > 1 %> at any time.
+<%= t(".link_stays_active", count: @total_count) %>
 <% if AppConfig.privacy_policy_url %>
 
-Privacy policy: <%= AppConfig.privacy_policy_url %>
+<%= t("recipient_mailer.footer.privacy_policy") %>: <%= AppConfig.privacy_policy_url %>
 <% end %>
