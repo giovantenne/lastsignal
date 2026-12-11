@@ -58,6 +58,41 @@ RSpec.describe "Locale files" do
     end
   end
 
+  # Texts are inserted into pages and emails, those of "_html" keys without
+  # escaping: a translation that added a link, markup or an address could put
+  # a phishing link in the email that asks for a passphrase. No English text
+  # has any of these, so no translation may have them either; anything the
+  # page needs (an address, a name, a link) comes in through a placeholder.
+  MARKUP_OR_ADDRESS = {
+    "markup" => /[<>]|&[#\w]+;/,
+    "a web address" => %r{://|\bwww\.|\b[\p{L}\d-]+\.[\p{L}]{2,}\b}i,
+    "an email address" => /[^\s@]@[^\s@]/
+  }.freeze
+
+  it "has no markup, web address or email address that the English text does not have" do
+    english = flatten(translations(:en))
+
+    I18n.available_locales.each do |locale|
+      flatten(translations(locale)).each do |key, text|
+        Array(text).each do |value|
+          MARKUP_OR_ADDRESS.each do |what, pattern|
+            next if Array(english[key]).any? { |source| source.to_s.match?(pattern) }
+
+            expect(value.to_s).not_to match(pattern), "#{locale}.#{key} contains #{what}: #{value.inspect}"
+          end
+        end
+      end
+    end
+  end
+
+  it "has no markup, web address or email address in any English text, so the rule above holds" do
+    flatten(translations(:en)).each do |key, text|
+      MARKUP_OR_ADDRESS.each do |what, pattern|
+        expect(Array(text).join(" ")).not_to match(pattern), "en.#{key} contains #{what}"
+      end
+    end
+  end
+
   it "writes out what Rails gives English, and only that" do
     other_locales.each do |locale|
       provided_by_rails_for_english.each do |key|
