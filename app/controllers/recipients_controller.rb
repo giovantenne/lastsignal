@@ -246,6 +246,6 @@ class RecipientsController < ApplicationController
   end
 
   def recipient_params
-    params.require(:recipient).permit(:email, :name)
+    params.require(:recipient).permit(:email, :name, :locale)
   end
 end

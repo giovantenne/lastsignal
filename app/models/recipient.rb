@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class Recipient < ApplicationRecord
+  include HasLocale
+
   belongs_to :user
   has_one :recipient_key, dependent: :destroy
   has_many :message_recipients, dependent: :destroy

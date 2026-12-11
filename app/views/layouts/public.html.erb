@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<%= I18n.locale %>">
   <head>
     <title><%= content_for(:title) || "LastSignal" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="description" content="Secure dead man's switch - Deliver encrypted messages to your loved ones">
+    <meta name="description" content="<%= t(".meta_description") %>">
     <meta name="robots" content="noindex, nofollow">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
@@ -22,7 +22,7 @@
     <header class="py-6 border-b border-gray-200 bg-white">
       <div class="container mx-auto px-4">
         <div class="flex items-center gap-2">
-          <%= image_tag "/logo-mark.svg", class: "w-8 h-8", alt: "LastSignal logo" %>
+          <%= image_tag "/logo-mark.svg", class: "w-8 h-8", alt: t(".logo_alt") %>
           <span class="text-xl font-bold text-gray-900">LastSignal</span>
         </div>
       </div>
@@ -47,10 +47,9 @@
     <footer class="mt-auto py-8 text-center text-sm text-gray-500">
       <div class="container mx-auto px-4">
         <div class="p-4 bg-yellow-50 border border-yellow-200 rounded-lg max-w-xl mx-auto">
-          <p class="font-medium text-yellow-800">Security Notice</p>
+          <p class="font-medium text-yellow-800"><%= t(".security_notice_title") %></p>
           <p class="mt-1 text-yellow-700">
-            LastSignal will never ask you to send your passphrase by email or to anyone. You only type it on this site.
-            Always verify you are on the correct website before entering any sensitive data.
+            <%= t(".security_notice_body") %>
           </p>
         </div>
       </div>

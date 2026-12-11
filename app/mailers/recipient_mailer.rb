@@ -9,10 +9,9 @@ class RecipientMailer < ApplicationMailer
     @expires_in_days = AppConfig.invite_token_ttl_days
     @app_name = AppConfig.smtp_from_name
 
-    mail(
-      to: recipient.email,
-      subject: "#{@sender.email} has added you as a recipient on #{@app_name}"
-    )
+    in_locale_of(recipient) do
+      mail(to: recipient.email, subject: t(".subject", sender: @sender.email, app_name: @app_name))
+    end
   end
 
   # Asks an accepted recipient with an older key to move to the current one,
@@ -25,10 +24,9 @@ class RecipientMailer < ApplicationMailer
     @expires_in_days = AppConfig.key_update_token_ttl_days
     @app_name = AppConfig.smtp_from_name
 
-    mail(
-      to: recipient.email,
-      subject: "#{@sender.email} asks you to update your encryption key on #{@app_name}"
-    )
+    in_locale_of(recipient) do
+      mail(to: recipient.email, subject: t(".subject", sender: @sender.email, app_name: @app_name))
+    end
   end
 
   def delivery(recipient, raw_token, available_count, delayed_message_recipients = [])
@@ -40,13 +38,13 @@ class RecipientMailer < ApplicationMailer
     @total_count = available_count + delayed_message_recipients.count
     @app_name = AppConfig.smtp_from_name
 
-    mail(
-      to: recipient.email,
-      subject: "You have #{@total_count} message#{'s' if @total_count > 1} waiting on #{@app_name}"
-    )
+    in_locale_of(recipient) do
+      mail(to: recipient.email, subject: t(".subject", count: @total_count, app_name: @app_name))
+    end
   end
 
-  # Notify the sender that a recipient has accepted their invite
+  # Notify the sender that a recipient has accepted their invite. In English,
+  # like everything the sender gets.
   def accepted_notice(recipient)
     @recipient = recipient
     @sender = recipient.user

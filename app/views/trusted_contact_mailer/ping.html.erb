@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Confirm status</title>
+  <title><%= t(".title") %></title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -40,26 +40,25 @@
   </style>
 </head>
 <body>
-  <h1>Confirm <%= @user.email %> is okay</h1>
+  <h1><%= t(".heading", owner: @user.email) %></h1>
 
   <p>
-    You are listed as a Trusted Contact for <strong><%= @user.email %></strong> on <%= @app_name %>.
-    They missed a check-in and asked you to confirm they're alive but temporarily unreachable.
+    <%= t(".listed_you_html", owner: tag.strong(@user.email), app_name: @app_name) %>
+    <%= t(".missed_checkin") %>
   </p>
 
   <div class="notice">
-    Clicking the button below will pause message delivery for a set period.
-    You cannot read any messages or access the account.
+    <%= t(".what_it_does") %>
   </div>
 
   <p>
-    <a href="<%= @confirm_url %>" class="button" style="color: #ffffff !important;">Confirm They're OK</a>
+    <a href="<%= @confirm_url %>" class="button" style="color: #ffffff !important;"><%= t(".button") %></a>
   </p>
 
-  <p>If you cannot confirm, you can ignore this email.</p>
+  <p><%= t(".ignore") %></p>
 
   <div class="footer">
-    <p>This message was sent by <%= @app_name %>.</p>
+    <p><%= t(".sent_by", app_name: @app_name) %></p>
   </div>
 </body>
 </html>

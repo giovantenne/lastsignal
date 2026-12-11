@@ -1,45 +1,40 @@
-<% content_for(:title) { "Update Your Encryption Key - LastSignal" } %>
+<% content_for(:title) { t(".title") } %>
 
 <div class="max-w-xl mx-auto">
-  <h1 class="text-2xl font-bold text-gray-900 mb-2">Update Your Encryption Key</h1>
+  <h1 class="text-2xl font-bold text-gray-900 mb-2"><%= t(".heading") %></h1>
   <p class="text-gray-600 mb-8">
-    <strong><%= @sender_email %></strong> asked you to update the key that protects the messages they
-    leave for you on LastSignal.
+    <%= t(".asked_you_html", sender: tag.strong(@sender_email)) %>
   </p>
 
   <section class="notice mb-6 border-blue-200 bg-blue-50" aria-labelledby="key-update-why-heading">
-    <h2 id="key-update-why-heading" class="section-title">What this does</h2>
+    <h2 id="key-update-why-heading" class="section-title"><%= t(".why_title") %></h2>
     <p class="mt-2 text-sm text-gray-700">
-      When you accepted the invite, your browser made an encryption key from your passphrase.
-      LastSignal now uses a newer kind of key, which also resists attacks by future quantum computers.
-      Only you can make it, because it comes from your passphrase.
+      <%= t(".why_body") %>
     </p>
     <p class="mt-2 text-sm text-gray-700">
-      Enter the passphrase you chose when you accepted the invite. Your browser checks it, makes the new
-      key from it and moves the messages already waiting for you to the new key.
-      <strong>Your passphrase stays the same</strong> and never leaves this browser.
+      <%= t(".how_body_html", stays_same: tag.strong(t(".how_stays_same"))) %>
     </p>
   </section>
 
   <section class="card card-pad mb-6" aria-labelledby="key-update-form-heading">
     <div id="key-update-form">
-      <h2 id="key-update-form-heading" class="section-title mb-4">Enter your passphrase</h2>
+      <h2 id="key-update-form-heading" class="section-title mb-4"><%= t(".form_title") %></h2>
 
       <div class="space-y-4">
         <div>
-          <label for="passphrase" class="field-label">Passphrase</label>
+          <label for="passphrase" class="field-label"><%= t(".passphrase_label") %></label>
           <input type="password"
                  id="passphrase"
                  name="passphrase"
                  required
                  autocomplete="current-password"
                  class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                 placeholder="The passphrase you chose when you accepted the invite">
+                 placeholder="<%= t(".passphrase_placeholder") %>">
         </div>
 
         <% if @recipient.passphrase_hint.present? %>
           <div id="passphrase-hint" class="rounded-lg border border-gray-200 bg-gray-50 p-3">
-            <p class="field-label">Your hint</p>
+            <p class="field-label"><%= t(".hint_label") %></p>
             <p class="mt-1 text-sm text-gray-900"><%= @recipient.passphrase_hint %></p>
           </div>
         <% end %>
@@ -53,14 +48,14 @@
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            <span id="status-text">Checking your passphrase...</span>
+            <span id="status-text"><%= t(".status_checking") %></span>
           </div>
         </div>
 
         <button type="button"
                 id="update-btn"
                 class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50">
-          Update My Key
+          <%= t(".submit") %>
         </button>
       </div>
     </div>
@@ -69,28 +64,24 @@
       <svg class="mx-auto h-12 w-12 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
-      <h2 class="mt-4 section-title">Your key is updated</h2>
+      <h2 class="mt-4 section-title"><%= t(".success_title") %></h2>
       <p class="mt-2 text-sm text-gray-600">
-        There is nothing else to do, and you will not be asked to do this again: if another email asks
-        you to update your key, check with <%= @sender_email %> before you follow it. Keep your passphrase
-        safe: it is still the one you will need to read the messages from <%= @sender_email %>.
+        <%= t(".success_body", sender: @sender_email) %>
       </p>
     </div>
   </section>
 
   <section class="notice border-yellow-200 bg-yellow-50" aria-labelledby="key-update-safety-heading">
-    <h2 id="key-update-safety-heading" class="section-title">Before you type your passphrase</h2>
+    <h2 id="key-update-safety-heading" class="section-title"><%= t(".safety_title") %></h2>
     <ul class="mt-2 list-disc list-inside space-y-1 text-sm text-gray-700">
-      <li>Check that the address of this page starts with <strong><%= root_url(**Rails.application.config.action_mailer.default_url_options).chomp("/") %></strong>.</li>
-      <li>If <%= @sender_email %> did not tell you to expect this, or you already updated your key, ask them before you go on.</li>
-      <li>LastSignal never asks you to send your passphrase by email or to anyone.</li>
+      <li><%= t(".safety_check_address_html", address: tag.strong(root_url(**Rails.application.config.action_mailer.default_url_options).chomp("/"))) %></li>
+      <li><%= t(".safety_unexpected", sender: @sender_email) %></li>
+      <li><%= t(".safety_never_asks") %></li>
       <li>
-        If you cannot remember your passphrase, leave this page: nothing changes. Tell <%= @sender_email %>,
-        because you need it to read their messages.
+        <%= t(".safety_cannot_remember", sender: @sender_email) %>
       </li>
       <li>
-        After <%= Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS %> wrong passphrases this link stops working,
-        and <%= @sender_email %> has to send you a new one.
+        <%= t(".safety_attempts", max: Recipient::KEY_UPDATE_MAX_FAILED_ATTEMPTS, sender: @sender_email) %>
       </li>
     </ul>
   </section>
@@ -108,6 +99,7 @@
   challenge_b64u: @challenge_b64u
 }.to_json) %>
 </script>
+<%= script_texts_tag("key-update-texts", t(".script")) %>
 
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
   import {
@@ -116,6 +108,8 @@
   } from 'lastsignal/crypto';
 
   const data = JSON.parse(document.getElementById('key-update-data').textContent);
+  // What the page shows, in the recipient's language
+  const texts = JSON.parse(document.getElementById('key-update-texts').textContent);
   const passphraseInput = document.getElementById('passphrase');
   const errorEl = document.getElementById('error-message');
   const statusEl = document.getElementById('status-message');
@@ -170,7 +164,8 @@
       },
       body: JSON.stringify(body)
     });
-    const result = await response.json().catch(() => ({}));
+    // Rate limited answers come from config/initializers/rack_attack.rb, in English
+    const result = response.status === 429 ? { error: texts.rate_limited } : await response.json().catch(() => ({}));
     return { response, result };
   };
 
@@ -184,12 +179,12 @@
     errorEl.classList.add('hidden');
 
     if (!passphrase) {
-      showError('Please enter your passphrase.');
+      showError(texts.enter_passphrase);
       return;
     }
 
     updateBtn.disabled = true;
-    setStatus('Checking your passphrase (this may take a moment)...');
+    setStatus(texts.checking);
     await new Promise(resolve => setTimeout(resolve, 0));
 
     let seed = null;
@@ -211,7 +206,7 @@
         proof_b64u: await proveKeyUnlockV1(oldKeypair, data.challenge_b64u)
       });
       if (!unlock.response.ok) {
-        showRefusal(unlock.result, 'Your passphrase could not be checked. Please try again.');
+        showRefusal(unlock.result, texts.check_failed);
         return;
       }
       // Updated already, from another tab or an earlier visit.
@@ -221,10 +216,10 @@
       }
       if (!Array.isArray(unlock.result.envelopes)) throw new Error('Unexpected answer to the unlock request');
 
-      setStatus('Making your new key...');
+      setStatus(texts.making_key);
       newKeypair = await deriveRecipientKeypair(seed, 2);
 
-      setStatus('Moving your messages to the new key...');
+      setStatus(texts.moving_messages);
       const envelopes = [];
       for (const stored of unlock.result.envelopes) {
         let rewrapped;
@@ -232,8 +227,7 @@
           rewrapped = await rewrapEnvelopeV1ToV2(stored, oldKeypair, newKeypair);
         } catch (error) {
           console.error('Re-wrapping failed:', error);
-          showError('One of your messages could not be moved to the new key, so nothing was changed. ' +
-                    `Please let ${data.sender_email} know.`);
+          showError(texts.rewrap_failed.replace('%{sender}', () => data.sender_email));
           return;
         }
         envelopes.push({
@@ -245,7 +239,7 @@
 
       const proof = await proveKeyPossessionV1(oldKeypair, data.challenge_b64u, newKeypair.publicKey, envelopes);
 
-      setStatus('Saving your new key...');
+      setStatus(texts.saving);
       const submitted = await postJson(data.submit_url, {
         public_key_b64u: await toBase64Url(newKeypair.publicKey),
         key_version: newKeypair.keyVersion,
@@ -254,7 +248,7 @@
       });
 
       if (!submitted.response.ok) {
-        showRefusal(submitted.result, 'We could not confirm that your key was updated. Reload this page to check.');
+        showRefusal(submitted.result, texts.confirm_failed);
         return;
       }
 
@@ -262,7 +256,7 @@
     } catch (error) {
       console.error('Key update error:', error);
       // Also reached when the answer to a submission that was applied is lost.
-      showError('Something went wrong. Reload this page to see whether your key was updated, and try again if it was not.');
+      showError(texts.generic_error);
     } finally {
       await wipe(seed, oldKeypair?.privateKey, newKeypair?.privateKey);
     }

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class TrustedContact < ApplicationRecord
+  include HasLocale
+
   belongs_to :user
 
   validates :email, presence: true, length: { maximum: AppConfig.email_max_length, if: :will_save_change_to_email? },

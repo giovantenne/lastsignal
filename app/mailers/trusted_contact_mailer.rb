@@ -7,10 +7,9 @@ class TrustedContactMailer < ApplicationMailer
     @confirm_url = trusted_contact_url(token: raw_token)
     @app_name = AppConfig.smtp_from_name
 
-    mail(
-      to: contact.email,
-      subject: "Confirm #{@user.email} is safe"
-    )
+    in_locale_of(contact) do
+      mail(to: contact.email, subject: t(".subject", owner: @user.email))
+    end
   end
 
   def ping_notice(user, contact)

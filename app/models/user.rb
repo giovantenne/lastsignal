@@ -478,8 +478,10 @@ class User < ApplicationRecord
     self.email = email&.downcase&.strip
   end
 
+  # The language select always sends a value, so it does not count: a form
+  # with no contact filled in adds none.
   def trusted_contact_blank?(attrs)
-    attrs.values.all?(&:blank?)
+    attrs.except(:locale).values.all?(&:blank?)
   end
 
   def set_default_intervals

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 class TrustedContactsController < ApplicationController
+  include PersonLocale
+
   layout "public"
   after_action :prevent_trusted_contact_caching
 
@@ -9,6 +11,8 @@ class TrustedContactsController < ApplicationController
     @trusted_contact = TrustedContact.find_by_token(params[:token])
 
     return refuse_link("not_found") if @trusted_contact.nil?
+
+    speak_to(@trusted_contact)
     return refuse_link("no_delivery_pending", @trusted_contact.user) unless @trusted_contact.delivery_pending?
 
     @user = @trusted_contact.user
@@ -20,6 +24,7 @@ class TrustedContactsController < ApplicationController
 
     return refuse_link("not_found") if trusted_contact.nil?
 
+    speak_to(trusted_contact)
     refusal = nil
 
     # Decided on what is stored now, under a lock: the link may have been
@@ -77,7 +82,7 @@ class TrustedContactsController < ApplicationController
       metadata: { reason: reason },
       request: request
     )
-    flash[:alert] = "Invalid or expired trusted contact link."
+    flash[:alert] = t("trusted_contacts.notices.invalid_link")
     redirect_to login_path
   end
 

@@ -1,30 +1,30 @@
-Please update your encryption key on <%= @app_name %>
+<%= t(".title", app_name: @app_name) %>
 <%= "=" * 50 %>
 
-<%= @sender.email %> asked you to update the encryption key that protects the messages they leave for you on <%= @app_name %>.
+<%= t(".asked_you", sender: @sender.email, app_name: @app_name) %>
 
-WHY?
-When you accepted the invite from <%= @sender.email %>, your browser made an encryption key from your passphrase. <%= @app_name %> now uses a newer kind of key, which also resists attacks by future quantum computers. Only you can make it, because it comes from your passphrase.
+<%= t(".why_title").upcase %>
+<%= t(".why_body", sender: @sender.email, app_name: @app_name) %>
 
-WHAT YOU NEED TO DO
-Open the link below and enter the passphrase you chose when you accepted the invite. Your browser checks it and moves the messages waiting for you to the new key. Your passphrase stays the same, and it is never sent to us.
+<%= t(".todo_title").upcase %>
+<%= t(".todo_body") %>
 
-Update your key here:
+<%= t(".link_intro") %>
 <%= @key_update_url %>
 
-This link expires in <%= @expires_in_days %> days and works once.
+<%= t(".expires", count: @expires_in_days) %>
 
 ---
 
-SECURITY NOTICE
-<%= @app_name %> will never ask you to send your passphrase by email or to anyone. Type it only on the page this link opens, whose address starts with <%= @site_address %>. If <%= @sender.email %> did not tell you to expect this email, check with them before you continue. This is done once: if you already updated your key and get an email like this one, do not follow it before asking them.
+<%= t(".security_title").upcase %>
+<%= t(".security_body", app_name: @app_name, site: @site_address, sender: @sender.email) %>
 
-If you cannot remember your passphrase, nothing changes if you ignore this email, but please tell <%= @sender.email %>: you need the passphrase to read their messages.
+<%= t(".forgotten", sender: @sender.email) %>
 
 ---
 
-This is an automated message from <%= @app_name %>. Please do not reply to this email.
+<%= t("recipient_mailer.footer.automated", app_name: @app_name) %>
 <% if AppConfig.privacy_policy_url %>
 
-Privacy policy: <%= AppConfig.privacy_policy_url %>
+<%= t("recipient_mailer.footer.privacy_policy") %>: <%= AppConfig.privacy_policy_url %>
 <% end %>

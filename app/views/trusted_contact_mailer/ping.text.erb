@@ -1,10 +1,10 @@
-Confirm <%= @user.email %> is okay
+<%= t(".heading", owner: @user.email) %>
 
-You are listed as a Trusted Contact for <%= @user.email %> on <%= @app_name %>.
-They missed a check-in and asked you to confirm they're alive but temporarily unreachable.
+<%= t(".listed_you", owner: @user.email, app_name: @app_name) %>
+<%= t(".missed_checkin") %>
 
-Confirm here:
+<%= t(".link_intro") %>
 <%= @confirm_url %>
 
-This pauses message delivery for a set period. You cannot read any messages or access the account.
-If you cannot confirm, you can ignore this email.
+<%= t(".what_it_does_text") %>
+<%= t(".ignore") %>

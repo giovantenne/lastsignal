@@ -1,18 +1,16 @@
-<% content_for(:title) { "Accept Invite - LastSignal" } %>
+<% content_for(:title) { t(".title") } %>
 
 <div class="max-w-xl mx-auto">
-  <h1 class="text-2xl font-bold text-gray-900 mb-2">Set Up Your Encryption Key</h1>
+  <h1 class="text-2xl font-bold text-gray-900 mb-2"><%= t(".heading") %></h1>
   <p class="text-gray-600 mb-8">
-    <strong><%= @sender_email %></strong> has added you as a recipient on LastSignal.
+    <%= t(".added_you_html", sender: tag.strong(@sender_email)) %>
   </p>
 
   <!-- What is LastSignal -->
   <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-    <h3 class="text-sm font-medium text-blue-800">What is LastSignal?</h3>
+    <h3 class="text-sm font-medium text-blue-800"><%= t(".what_is_title") %></h3>
     <p class="mt-1 text-sm text-blue-700">
-      LastSignal is a "dead man's switch" service. If the sender stops checking in regularly, 
-      encrypted messages they've prepared will be automatically delivered to you. You'll need 
-      your passphrase to decrypt and read these messages.
+      <%= t(".what_is_body") %>
     </p>
   </div>
 
@@ -22,7 +20,7 @@
       <div class="space-y-6">
         <div>
           <label for="passphrase" class="block text-sm font-medium text-gray-700">
-            Create Your Passphrase
+            <%= t(".passphrase_label") %>
           </label>
           <input type="password" 
                  id="passphrase" 
@@ -31,15 +29,15 @@
                  minlength="12"
                  autocomplete="new-password"
                  class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                 placeholder="Enter a strong passphrase (min 12 characters)">
+                 placeholder="<%= t(".passphrase_placeholder") %>">
           <p class="mt-1 text-xs text-gray-500">
-            Use a mix of words, numbers, and symbols. Minimum 12 characters. This passphrase is <strong>never sent to our server</strong>.
+            <%= t(".passphrase_help_html", never_sent: tag.strong(t(".passphrase_never_sent"))) %>
           </p>
         </div>
 
         <div>
           <label for="passphrase-confirm" class="block text-sm font-medium text-gray-700">
-            Confirm Passphrase
+            <%= t(".confirm_label") %>
           </label>
           <input type="password" 
                  id="passphrase-confirm" 
@@ -48,21 +46,21 @@
                  minlength="12"
                  autocomplete="new-password"
                  class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                  placeholder="Confirm your passphrase">
+                  placeholder="<%= t(".confirm_placeholder") %>">
         </div>
 
         <div>
           <label for="passphrase-hint" class="block text-sm font-medium text-blue-700">
-            Passphrase Hint (Optional)
+            <%= t(".hint_label") %>
           </label>
           <textarea id="passphrase-hint"
                     name="passphrase_hint"
                     rows="3"
                     maxlength="280"
                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                    placeholder="Example: First trip together + year"></textarea>
+                    placeholder="<%= t(".hint_placeholder") %>"></textarea>
           <p class="mt-1 text-xs text-gray-500">
-            This hint is <strong>not encrypted</strong> and is stored in plaintext on the server. It may be visible to the sender.
+            <%= t(".hint_help_html", not_encrypted: tag.strong(t(".hint_not_encrypted"))) %>
           </p>
         </div>
 
@@ -75,14 +73,14 @@
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
               <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            <span id="status-text">Generating encryption key...</span>
+            <span id="status-text"><%= t(".status_generating") %></span>
           </div>
         </div>
 
         <button type="button"
                 id="submit-btn"
                 class="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
-          Generate Encryption Key
+          <%= t(".submit") %>
         </button>
       </div>
     </div>
@@ -91,22 +89,21 @@
       <svg class="mx-auto h-12 w-12 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
-      <h3 class="mt-4 text-lg font-medium text-gray-900">You're all set!</h3>
+      <h3 class="mt-4 text-lg font-medium text-gray-900"><%= t(".success_title") %></h3>
       <p class="mt-2 text-sm text-gray-500">
-        Your encryption key has been registered. When messages are delivered, you'll receive an email 
-        with a link to decrypt them using your passphrase.
+        <%= t(".success_body") %>
       </p>
     </div>
   </div>
 
   <!-- Warning -->
   <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-    <h3 class="text-sm font-medium text-yellow-800">Important: Remember your passphrase!</h3>
+    <h3 class="text-sm font-medium text-yellow-800"><%= t(".warning_title") %></h3>
     <ul class="mt-2 text-sm text-yellow-700 list-disc list-inside space-y-1">
-      <li>Your passphrase is the <strong>only way</strong> to decrypt messages sent to you</li>
-      <li>We cannot recover or reset your passphrase - it never leaves your browser</li>
-      <li>Write it down and store it somewhere safe</li>
-      <li>If you forget it, you will not be able to read any messages</li>
+      <li><%= t(".warning_only_way_html", only_way: tag.strong(t(".warning_only_way"))) %></li>
+      <li><%= t(".warning_cannot_recover") %></li>
+      <li><%= t(".warning_write_down") %></li>
+      <li><%= t(".warning_if_forgotten") %></li>
     </ul>
   </div>
 </div>
@@ -119,9 +116,20 @@
   kdf_params: @kdf_params
 }.to_json) %>
 </script>
+<%= script_texts_tag("invite-texts", t(".script")) %>
 
 <script type="module" nonce="<%= request.content_security_policy_nonce %>">
   import { CURRENT_KEY_VERSION, deriveSeed, deriveRecipientKeypair, toBase64Url, wipe } from 'lastsignal/crypto';
+
+  // What the page shows, in the recipient's language
+  const texts = JSON.parse(document.getElementById('invite-texts').textContent);
+
+  // Errors thrown by lastsignal/crypto whose text the page shows
+  const pageErrorMessage = (message) => {
+    const unsupportedVersion = /^Unsupported key version: (.*)$/.exec(message || '');
+    if (unsupportedVersion) return texts.unsupported_key_version.replace('%{version}', () => unsupportedVersion[1]);
+    return message;
+  };
 
   async function handleSubmit() {
     const passphrase = document.getElementById('passphrase').value;
@@ -139,13 +147,13 @@
 
     // Validate
     if (passphrase.length < 12) {
-      errorEl.textContent = 'Passphrase must be at least 12 characters.';
+      errorEl.textContent = texts.too_short;
       errorEl.classList.remove('hidden');
       return;
     }
 
     if (passphrase !== passphraseConfirm) {
-      errorEl.textContent = 'Passphrases do not match.';
+      errorEl.textContent = texts.mismatch;
       errorEl.classList.remove('hidden');
       return;
     }
@@ -160,19 +168,19 @@
       const inviteData = JSON.parse(document.getElementById('invite-data').textContent);
       const kdfParams = inviteData.kdf_params;
 
-      statusText.textContent = 'Deriving encryption key (this may take a moment)...';
+      statusText.textContent = texts.deriving;
 
       // Derive seed using Argon2id
       const seed = await deriveSeed(passphrase, inviteData.kdf_salt_b64u, kdfParams);
 
-      statusText.textContent = 'Generating keypair...';
+      statusText.textContent = texts.generating_keypair;
 
       // Generate keypair from seed; only the public key is needed from here
       const keypair = await deriveRecipientKeypair(seed, CURRENT_KEY_VERSION);
       const publicKeyB64u = await toBase64Url(keypair.publicKey);
       await wipe(seed, keypair.privateKey);
 
-      statusText.textContent = 'Registering your key...';
+      statusText.textContent = texts.registering;
 
       // Submit to server
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
@@ -199,11 +207,12 @@
         formEl.classList.add('hidden');
         successEl.classList.remove('hidden');
       } else {
-        throw new Error(result.error || 'Failed to register key');
+        // Rate limited answers come from config/initializers/rack_attack.rb, in English
+        throw new Error(response.status === 429 ? texts.rate_limited : (result.error || texts.register_failed));
       }
 
     } catch (error) {
-      errorEl.textContent = error.message || 'An error occurred. Please try again.';
+      errorEl.textContent = pageErrorMessage(error.message) || texts.generic_error;
       errorEl.classList.remove('hidden');
       statusEl.classList.add('hidden');
       submitBtn.disabled = false;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>You have messages waiting on <%= @app_name %></title>
+  <title><%= t(".title", app_name: @app_name) %></title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -49,53 +49,53 @@
   </style>
 </head>
 <body>
-  <h1>You have <%= @total_count %> message<%= 's' if @total_count > 1 %> waiting</h1>
+  <h1><%= t(".heading", count: @total_count) %></h1>
 
   <p>
-    <strong><%= @sender.email %></strong> prepared encrypted message<%= 's' if @total_count > 1 %> for you on <%= @app_name %>. 
+    <%= t(".prepared_html", count: @total_count, sender: tag.strong(@sender.email), app_name: @app_name) %>
     <% if @available_count > 0 && @delayed_message_recipients.any? %>
-      <%= @available_count %> message<%= 's' if @available_count > 1 %> <%= @available_count > 1 ? 'are' : 'is' %> available now, and <%= @delayed_message_recipients.count %> will become available later.
+      <%= t(".available_and_later",
+            available_now: t(".available_now", count: @available_count),
+            later: t(".later", count: @delayed_message_recipients.count)) %>
     <% elsif @available_count > 0 %>
-      <%= @available_count > 1 ? 'These messages are' : 'This message is' %> now available.
+      <%= t(".all_available", count: @available_count) %>
     <% else %>
-      <%= @delayed_message_recipients.count > 1 ? 'These messages have' : 'This message has' %> a delayed delivery and will become available later.
+      <%= t(".all_delayed", count: @delayed_message_recipients.count) %>
     <% end %>
   </p>
 
   <p>
-    <a href="<%= @delivery_url %>" class="button" style="color: #ffffff !important;"><%= @available_count > 0 ? "Read Your Message#{'s' if @available_count > 1}" : "View Details" %></a>
+    <a href="<%= @delivery_url %>" class="button" style="color: #ffffff !important;"><%= @available_count > 0 ? t(".button_read", count: @available_count) : t(".button_details") %></a>
   </p>
 
   <% if @delayed_message_recipients.any? %>
     <div class="info">
-      <strong>Messages with delayed delivery</strong>
+      <strong><%= t(".delayed_title") %></strong>
       <p style="margin: 8px 0 0 0;">
-        The following message<%= 's' if @delayed_message_recipients.count > 1 %> will become available on the dates shown:
+        <%= t(".delayed_intro", count: @delayed_message_recipients.count) %>
       </p>
       <ul style="margin: 8px 0 0 0; padding-left: 20px;">
         <% @delayed_message_recipients.each do |mr| %>
-          <li><strong><%= mr.message.label.presence || "Untitled message" %></strong> &mdash; <%= mr.available_at.strftime("%B %d, %Y") %></li>
+          <li><strong><%= mr.message.label.presence || t(".untitled") %></strong> &mdash; <%= l(mr.available_at, format: :day) %></li>
         <% end %>
       </ul>
     </div>
   <% end %>
 
   <div class="notice">
-    <strong>You'll need your passphrase</strong>
+    <strong><%= t(".passphrase_title") %></strong>
     <p style="margin: 8px 0 0 0;">
-      To decrypt and read <%= @total_count > 1 ? 'these messages' : 'this message' %>, you'll need to enter the passphrase 
-      you created when you first set up your account. If you've forgotten your passphrase, the message<%= 's' if @total_count > 1 %> 
-      cannot be recovered.
+      <%= t(".passphrase_body", count: @total_count) %>
     </p>
   </div>
 
   <div class="footer">
     <% if AppConfig.privacy_policy_url %>
-      <p><a href="<%= AppConfig.privacy_policy_url %>">Privacy policy</a></p>
+      <p><a href="<%= AppConfig.privacy_policy_url %>"><%= t("recipient_mailer.footer.privacy_policy") %></a></p>
     <% end %>
-    <p>This is an automated message from <%= @app_name %>. Please do not reply to this email.</p>
+    <p><%= t("recipient_mailer.footer.automated", app_name: @app_name) %></p>
     <p>
-      This link will remain active so you can access your message<%= 's' if @total_count > 1 %> at any time.
+      <%= t(".link_stays_active", count: @total_count) %>
     </p>
   </div>
 </body>

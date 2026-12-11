@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Please update your encryption key on <%= @app_name %></title>
+  <title><%= t(".title", app_name: @app_name) %></title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -49,59 +49,49 @@
   </style>
 </head>
 <body>
-  <h1>Please update your encryption key</h1>
+  <h1><%= t(".heading") %></h1>
 
   <p>
-    <strong><%= @sender.email %></strong> asked you to update the encryption key that protects the
-    messages they leave for you on <%= @app_name %>.
+    <%= t(".asked_you_html", sender: tag.strong(@sender.email), app_name: @app_name) %>
   </p>
 
   <div class="info">
-    <strong>Why?</strong>
+    <strong><%= t(".why_title") %></strong>
     <p style="margin: 8px 0 0 0;">
-      When you accepted the invite from <%= @sender.email %>, your browser made an encryption key from
-      your passphrase. <%= @app_name %> now uses a newer kind of key, which also resists attacks by future
-      quantum computers. Only you can make it, because it comes from your passphrase.
+      <%= t(".why_body", sender: @sender.email, app_name: @app_name) %>
     </p>
   </div>
 
-  <h2>What you need to do</h2>
+  <h2><%= t(".todo_title") %></h2>
   <p>
-    Open the link below and enter the passphrase you chose when you accepted the invite. Your browser
-    checks it and moves the messages waiting for you to the new key. Your passphrase stays the same,
-    and it is never sent to us.
+    <%= t(".todo_body") %>
   </p>
 
   <p>
-    <a href="<%= @key_update_url %>" class="button" style="color: #ffffff !important;">Update Your Key</a>
+    <a href="<%= @key_update_url %>" class="button" style="color: #ffffff !important;"><%= t(".button") %></a>
   </p>
 
-  <p>Or copy and paste this URL into your browser:</p>
+  <p><%= t(".copy_url") %></p>
   <p><code><%= @key_update_url %></code></p>
 
-  <p><small>This link expires in <%= @expires_in_days %> days and works once.</small></p>
+  <p><small><%= t(".expires", count: @expires_in_days) %></small></p>
 
   <div class="warning">
-    <strong>Security notice:</strong>
+    <strong><%= t(".security_title") %>:</strong>
     <p style="margin: 8px 0 0 0;">
-      <%= @app_name %> will never ask you to send your passphrase by email or to anyone. Type it only on
-      the page this link opens, whose address starts with <strong><%= @site_address %></strong>.
-      If <%= @sender.email %> did not tell you to expect this email, check with them before you continue.
-      This is done once: if you already updated your key and get an email like this one, do not
-      follow it before asking them.
+      <%= t(".security_body_html", app_name: @app_name, site: tag.strong(@site_address), sender: @sender.email) %>
     </p>
   </div>
 
   <p>
-    If you cannot remember your passphrase, nothing changes if you ignore this email, but please tell
-    <%= @sender.email %>: you need the passphrase to read their messages.
+    <%= t(".forgotten", sender: @sender.email) %>
   </p>
 
   <div class="footer">
     <% if AppConfig.privacy_policy_url %>
-      <p><a href="<%= AppConfig.privacy_policy_url %>">Privacy policy</a></p>
+      <p><a href="<%= AppConfig.privacy_policy_url %>"><%= t("recipient_mailer.footer.privacy_policy") %></a></p>
     <% end %>
-    <p>This is an automated message from <%= @app_name %>. Please do not reply to this email.</p>
+    <p><%= t("recipient_mailer.footer.automated", app_name: @app_name) %></p>
   </div>
 </body>
 </html>
