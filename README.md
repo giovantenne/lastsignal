@@ -128,12 +128,15 @@ Health check: `http://YOUR_SERVER/up` should return `200`.
 - **[Kamal](docs/deploy-kamal.md)**: build and deploy over SSH with Kamal's own TLS proxy, using `config/deploy.yml`.
 - **[docker-compose in depth](docs/deploy-docker-compose.md)**: reverse proxy, updating, building from source, email deliverability, storage backups.
 - **[Encryption format](docs/encryption.md)**: what is stored, the hybrid key format, how recipients with an older key update it, known limits.
-- **[Translations](docs/translations.md)**: the languages recipients and trusted contacts can read, and how to add one.
 - **[Development](docs/development.md)**: local stack with letter_opener, Docker quick trial with Mailhog, the E2EE demo flow and the test suite.
 
 ## ⚙️ Defaults
 
 Timing, rate-limit, and crypto defaults live in `config/initializers/app_config.rb`.
+
+## 🌍 Languages
+
+Recipients and trusted contacts read their emails and pages in English, Italian, German or Spanish: the owner chooses the language for each of them. The owner's own pages and emails are in English. New languages are welcome: [Translations](docs/translations.md) explains how to add one.
 
 ## 🤝 Contributing
 

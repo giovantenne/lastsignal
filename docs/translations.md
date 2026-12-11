@@ -1,6 +1,6 @@
 # Translations
 
-Recipients and trusted contacts read their emails and pages in the language the owner chose for each of them. Everything the owner sees is in English. Today the languages are English and Italian.
+Recipients and trusted contacts read their emails and pages in the language the owner chose for each of them. Everything the owner sees is in English. Today the languages are English, Italian, German and Spanish.
 
 ## What is translated
 
@@ -8,7 +8,7 @@ The invite, key update, delivery and trusted contact pages, the texts their scri
 
 ## Adding a language
 
-1. Copy `config/locales/en.yml` to `config/locales/<code>.yml` (for example `es.yml`), change the top key from `en:` to the code, and translate every text. Keep each `%{name}`: the app puts a name, an address, a number or a date there. Set `language_name` to the language's name in itself ("Español").
+1. Copy `config/locales/en.yml` to `config/locales/<code>.yml` (for example `fr.yml`), change the top key from `en:` to the code, and translate every text. Keep each `%{name}`: the app puts a name, an address, a number or a date there. Set `language_name` to the language's name in itself ("Français").
 2. Write out what Rails gives English only, the month and day names (`date.*`) and the words that join lists (`support.array.*`); `config/locales/it.yml` shows them.
 3. Add the code to `config.i18n.available_locales` in `config/application.rb`.
 
