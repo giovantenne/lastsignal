@@ -51,6 +51,17 @@ RSpec.describe "Auth", type: :request do
   end
 
   describe "POST /auth/magic_link" do
+    it "treats an address longer than 254 characters as invalid, creating nobody" do
+      long = "#{'a' * 64}@#{([ 'b' * 63 ] * 3).join('.')}.com"
+
+      expect {
+        post "/auth/magic_link", params: { email: long }
+      }.not_to change(User, :count)
+
+      expect(response).to redirect_to(login_path)
+      expect(flash[:alert]).to eq("Please enter a valid email address.")
+    end
+
     context "with valid email" do
       it "creates user if not exists" do
         expect {

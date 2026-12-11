@@ -72,6 +72,60 @@ RSpec.describe "Rate limiting", type: :request do
     end
   end
 
+  describe "saving messages" do
+    let(:user) { create(:user) }
+
+    it "lets 20 saves a minute through from one address, and refuses the next" do
+      sign_in_as(user)
+      message = create(:message, user: user)
+
+      use_up(20) { patch message_path(message), params: { label: "x" }, env: { "REMOTE_ADDR" => "198.51.100.7" } }
+      post messages_path, params: { label: "x" }, env: { "REMOTE_ADDR" => "198.51.100.7" }
+      expect(response).to have_http_status(:too_many_requests)
+
+      post messages_path, params: { label: "x" }, env: { "REMOTE_ADDR" => "198.51.100.8" }
+      expect(response).not_to have_http_status(:too_many_requests)
+    end
+
+    it "counts every spelling of the path the router accepts" do
+      sign_in_as(user)
+      message = create(:message, user: user)
+      spellings = spellings_of(message_path(message))
+
+      use_up(20) { patch spellings.sample, params: { label: "x" } }
+      spellings.each do |path|
+        patch path, params: { label: "x" }
+        expect(response).to have_http_status(:too_many_requests), "#{path} was not counted"
+      end
+    end
+  end
+
+  describe "adding and editing recipients" do
+    it "lets 30 an hour through from one address, and refuses the next" do
+      sign_in_as(create(:user))
+
+      use_up(30) { post recipients_path, params: { recipient: { email: "" } } }
+      spellings_of(recipients_path).each do |path|
+        post path, params: { recipient: { email: "" } }
+        expect(response).to have_http_status(:too_many_requests), "#{path} was not counted"
+      end
+    end
+
+    it "counts edits, invites sent again and key update requests in the same limit" do
+      user = create(:user)
+      sign_in_as(user)
+      recipient = create(:recipient, user: user)
+
+      use_up(10) { patch recipient_path(recipient), params: { recipient: { name: "x" } } }
+      use_up(10) { put recipient_path(recipient), params: { recipient: { name: "y" } } }
+      use_up(5) { post resend_invite_recipient_path(recipient) }
+      use_up(5) { post request_key_update_recipient_path(recipient) }
+
+      post resend_invite_recipient_path(recipient)
+      expect(response).to have_http_status(:too_many_requests)
+    end
+  end
+
   describe "submissions" do
     {
       "a magic link request" => [ AppConfig.rate_limit_magic_link_per_ip, :post, "/auth/magic_link" ],

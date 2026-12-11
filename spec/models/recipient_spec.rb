@@ -4,6 +4,30 @@ require "rails_helper"
 
 RSpec.describe Recipient, type: :model do
   describe "validations" do
+    it "keeps working with a name or an address saved before the limits" do
+      recipient = create(:recipient)
+      recipient.update_columns(name: "n" * 300, email: "#{'a' * 64}@#{([ 'b' * 63 ] * 3).join('.')}.com")
+
+      expect(recipient.reload).to be_valid
+      expect(recipient.update(passphrase_hint: "A hint")).to be(true)
+      expect(recipient.update(email: "#{'x' * 64}@#{([ 'b' * 63 ] * 3).join('.')}.com")).to be(false)
+    end
+
+    it "takes a name of 100 characters at most" do
+      expect(build(:recipient, name: "n" * 100)).to be_valid
+      expect(build(:recipient, name: "n" * 101)).not_to be_valid
+    end
+
+    it "takes an email address of 254 characters at most" do
+      local = "a" * 64
+      domain = ("b" * 63 + ".") * 2
+      at_limit = "#{local}@#{domain}#{'c' * (254 - 64 - 1 - domain.length - 4)}.com"
+      expect(at_limit.length).to eq(254)
+
+      expect(build(:recipient, email: at_limit)).to be_valid
+      expect(build(:recipient, email: "x#{at_limit}")).not_to be_valid
+    end
+
     subject { create(:recipient) }
 
     it { should validate_presence_of(:email) }

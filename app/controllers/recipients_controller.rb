@@ -26,8 +26,11 @@ class RecipientsController < ApplicationController
   # POST /recipients
   def create
     @recipient = current_user.recipients.build(recipient_params)
+    # Other errors first: the limit is shown only for a recipient that would
+    # otherwise be saved and invited.
+    refuse_invite_over_daily_limit if @recipient.valid?
 
-    if @recipient.save
+    if @recipient.errors.empty? && @recipient.save
       # Generate invite token and send email
       raw_token = @recipient.generate_invite_token!
       RecipientMailer.invite(@recipient, raw_token).deliver_later
@@ -69,7 +72,12 @@ class RecipientsController < ApplicationController
   # a new invite at the new address; one who was asked to update their key
   # is asked again by the author, when they expect it.
   def update
-    if @recipient.update(recipient_params)
+    @recipient.assign_attributes(recipient_params)
+    # Compared as the model will store it (Recipient#normalize_email).
+    new_address = @recipient.email&.downcase&.strip != @recipient.email_in_database
+    refuse_invite_over_daily_limit if @recipient.invited? && new_address && @recipient.valid?
+
+    if @recipient.errors.empty? && @recipient.save
       flash[:notice] = "Recipient updated."
 
       if @recipient.saved_change_to_email?
@@ -125,6 +133,13 @@ class RecipientsController < ApplicationController
       return
     end
 
+    # The daily limit first: waiting a few minutes would not help.
+    if recipient_emails_over_daily_limit?
+      flash[:alert] = recipient_emails_limit_message
+      redirect_to recipients_path
+      return
+    end
+
     if sent_recently?(@recipient.invite_sent_at)
       flash[:alert] = "An invite was sent to #{@recipient.email} #{time_since(@recipient.invite_sent_at)} ago. " \
                       "You can send another in a few minutes."
@@ -146,6 +161,13 @@ class RecipientsController < ApplicationController
   def request_key_update
     unless @recipient.needs_key_update?
       flash[:alert] = "#{@recipient.display_name} does not need to update their key."
+      redirect_back_or_to recipients_path
+      return
+    end
+
+    # The daily limit first: waiting a few minutes would not help.
+    if recipient_emails_over_daily_limit?
+      flash[:alert] = recipient_emails_limit_message
       redirect_back_or_to recipients_path
       return
     end
@@ -187,6 +209,28 @@ class RecipientsController < ApplicationController
       metadata: { recipient_id: @recipient.id },
       request: request
     )
+  end
+
+  # Every email to a recipient is logged as it is sent: invites (create,
+  # send_invite) and key update requests. An account that has sent as many
+  # as it may in 24 hours sends no more until the oldest of them is a day
+  # old: deleting and adding recipients again, changing an address back and
+  # forth, or asking again and again, would otherwise email any number of
+  # addresses.
+  RECIPIENT_EMAIL_ACTIONS = %w[recipient_invite_sent recipient_key_update_requested].freeze
+
+  def recipient_emails_over_daily_limit?
+    AuditLog.where(user: current_user, action: RECIPIENT_EMAIL_ACTIONS, created_at: 24.hours.ago..).count >=
+      AppConfig.recipient_emails_per_user_per_day
+  end
+
+  def recipient_emails_limit_message
+    "This account has emailed recipients #{AppConfig.recipient_emails_per_user_per_day} times in the last 24 hours " \
+      "(invites and key update requests), the most it may. Try again tomorrow."
+  end
+
+  def refuse_invite_over_daily_limit
+    @recipient.errors.add(:base, recipient_emails_limit_message) if recipient_emails_over_daily_limit?
   end
 
   def sent_recently?(sent_at)

@@ -34,6 +34,23 @@ module AppConfig
 
   MESSAGE_RECIPIENT_MAX_DELIVERY_DELAY_DAYS = 365
 
+  # What one account can store. Messages are text: 64 KiB is some thirty
+  # pages. The counts bound what one account, signed up on an instance
+  # without an allowlist, can make the server keep and send.
+  MESSAGE_MAX_BYTES = 65_536
+  MESSAGE_LABEL_MAX_LENGTH = 100
+  MESSAGES_PER_USER_MAX = 100
+  RECIPIENTS_PER_USER_MAX = 50
+  # Emails one account has sent to recipients in 24 hours: invites, however
+  # they come about (new recipients, new addresses, invites sent again), and
+  # key update requests.
+  RECIPIENT_EMAILS_PER_USER_PER_DAY = 20
+  # The longest address SMTP carries (RFC 5321), and a name for a person.
+  # Checked when the value changes: rows saved before these limits keep
+  # working (the periodic job saves trusted contacts and users).
+  EMAIL_MAX_LENGTH = 254
+  NAME_MAX_LENGTH = 100
+
   CSP_REPORT_ONLY = false
 
   class << self
@@ -176,6 +193,35 @@ module AppConfig
         memlimit: argon2id_mem_limit,
         algo: "argon2id13"
       }
+    end
+
+    # Limits per account
+    def message_max_bytes
+      MESSAGE_MAX_BYTES
+    end
+
+    def message_label_max_length
+      MESSAGE_LABEL_MAX_LENGTH
+    end
+
+    def messages_per_user_max
+      MESSAGES_PER_USER_MAX
+    end
+
+    def recipients_per_user_max
+      RECIPIENTS_PER_USER_MAX
+    end
+
+    def recipient_emails_per_user_per_day
+      RECIPIENT_EMAILS_PER_USER_PER_DAY
+    end
+
+    def email_max_length
+      EMAIL_MAX_LENGTH
+    end
+
+    def name_max_length
+      NAME_MAX_LENGTH
     end
 
     # Invite tokens

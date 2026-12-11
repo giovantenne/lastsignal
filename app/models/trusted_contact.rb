@@ -3,7 +3,9 @@
 class TrustedContact < ApplicationRecord
   belongs_to :user
 
-  validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates :email, presence: true, length: { maximum: AppConfig.email_max_length, if: :will_save_change_to_email? },
+                    format: { with: URI::MailTo::EMAIL_REGEXP }
+  validates :name, length: { maximum: AppConfig.name_max_length }, allow_nil: true, if: :will_save_change_to_name?
   validates :user_id, uniqueness: true
   validates :pause_duration_hours,
             numericality: {

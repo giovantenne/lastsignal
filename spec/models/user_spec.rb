@@ -4,6 +4,23 @@ require "rails_helper"
 
 RSpec.describe User, type: :model do
   describe "validations" do
+    it "keeps checking in with an address saved before the limit" do
+      user = create(:user)
+      user.update_columns(email: "#{'a' * 64}@#{([ 'b' * 63 ] * 3).join('.')}.com")
+
+      expect { user.reload.confirm_checkin! }.not_to raise_error
+    end
+
+    it "takes an email address of 254 characters at most" do
+      local = "a" * 64
+      domain = ("b" * 63 + ".") * 2
+      at_limit = "#{local}@#{domain}#{'c' * (254 - 64 - 1 - domain.length - 4)}.com"
+      expect(at_limit.length).to eq(254)
+
+      expect(build(:user, email: at_limit)).to be_valid
+      expect(build(:user, email: "x#{at_limit}")).not_to be_valid
+    end
+
     subject { build(:user) }
 
     it { should validate_presence_of(:email) }

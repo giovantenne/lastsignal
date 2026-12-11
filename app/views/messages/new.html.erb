@@ -6,6 +6,12 @@
     <%= link_to "Cancel", messages_path, class: "link" %>
   </div>
 
+  <% if @message_limit_reached %>
+    <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+      This account holds <%= AppConfig.messages_per_user_max %> messages, the most it may. Delete one before writing another.
+    </div>
+  <% end %>
+
   <div id="message-form">
     <div class="space-y-6">
       <div class="card card-pad space-y-6">
@@ -16,6 +22,7 @@
           <input type="text"
                  id="label"
                  name="label"
+                 maxlength="<%= AppConfig.message_label_max_length %>"
                  class="form-field mt-1"
                  placeholder="e.g., Important information, Letter to family">
           <p class="form-help mt-1 text-yellow-800">
@@ -34,7 +41,7 @@
                     class="form-field mt-1 font-mono"
                     placeholder="Write your message here. It will be encrypted before being sent to the server."></textarea>
           <p class="form-help mt-1">
-            This content is encrypted in your browser and never sent in plaintext.
+            This content is encrypted in your browser and never sent in plaintext. At most <%= AppConfig.message_max_bytes / 1024 %> KB of text.
           </p>
         </div>
       </div>

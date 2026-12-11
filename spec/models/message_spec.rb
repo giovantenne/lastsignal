@@ -11,6 +11,61 @@ RSpec.describe Message, type: :model do
     it { should validate_numericality_of(:payload_version).only_integer.is_greater_than(0) }
   end
 
+  describe "limits" do
+    def b64u(bytes)
+      Base64.urlsafe_encode64(SecureRandom.random_bytes(bytes), padding: false)
+    end
+
+    let(:user) { create(:user) }
+    let(:max_ciphertext) { AppConfig.message_max_bytes + described_class::TAG_BYTES }
+
+    it "takes a message at the limit, and refuses one byte more" do
+      expect(build(:message, user: user, ciphertext_b64u: b64u(max_ciphertext))).to be_valid
+
+      over = build(:message, user: user, ciphertext_b64u: b64u(max_ciphertext + 1))
+      expect(over).not_to be_valid
+      expect(over.errors[:base]).to include("The message is too long: at most 64 KB of text.")
+    end
+
+    it "refuses a value far over the limit without decoding it" do
+      huge = "A" * 10_000_000
+      message = build(:message, user: user, ciphertext_b64u: huge)
+      allow(Base64).to receive(:urlsafe_decode64).and_call_original
+      expect(Base64).not_to receive(:urlsafe_decode64).with(huge)
+
+      expect(message).not_to be_valid
+      expect(message.errors[:base]).to include("The message is too long: at most 64 KB of text.")
+    end
+
+    it "refuses a ciphertext that is not base64url, or too short to hold the tag" do
+      [ "not base64url!", "abcde", b64u(described_class::TAG_BYTES) ].each do |value|
+        expect(build(:message, user: user, ciphertext_b64u: value).tap(&:validate).errors[:ciphertext_b64u]).to be_present
+      end
+    end
+
+    it "takes a nonce of 24 bytes only" do
+      expect(build(:message, user: user, nonce_b64u: b64u(23))).not_to be_valid
+      expect(build(:message, user: user, nonce_b64u: b64u(24))).to be_valid
+    end
+
+    it "takes a label of 100 characters at most" do
+      expect(build(:message, user: user, label: "x" * 100)).to be_valid
+      expect(build(:message, user: user, label: "x" * 101)).not_to be_valid
+    end
+
+    it "takes 100 messages per account, and still lets them be edited" do
+      stub_const("AppConfig::MESSAGES_PER_USER_MAX", 2)
+      first = create(:message, user: user)
+      create(:message, user: user)
+
+      extra = build(:message, user: user)
+      expect(extra).not_to be_valid
+      expect(extra.errors[:base]).to include("An account can hold at most 2 messages.")
+      expect(build(:message)).to be_valid
+      expect(first.update(label: "Edited")).to be(true)
+    end
+  end
+
   describe "associations" do
     it { should belong_to(:user) }
     it { should have_many(:message_recipients).dependent(:destroy) }

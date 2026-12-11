@@ -480,6 +480,25 @@ RSpec.describe ProcessCheckinsJob, type: :job do
     end
   end
 
+  # Names and addresses are checked when they change. A trusted contact
+  # saved before the limits must not stop the job, which would hold every
+  # delivery on the instance.
+  describe "a trusted contact with a name longer than the limit" do
+    it "is pinged, and other accounts are still delivered" do
+      owner = create(:user, :in_grace, checkin_attempts: 3, checkin_attempts_sent: 2, last_checkin_attempt_at: 8.days.ago)
+      create(:message, :with_recipient, user: owner)
+      contact = create(:trusted_contact, user: owner)
+      contact.update_columns(name: "n" * 300)
+
+      due = create(:user, :in_cooldown, cooldown_warning_sent_at: 30.days.ago)
+      create(:message, :with_recipient, user: due)
+
+      expect { ProcessCheckinsJob.new.perform }
+        .to have_enqueued_mail(TrustedContactMailer, :ping).with(contact, anything)
+        .and(have_enqueued_job(DeliverMessagesJob).with(due.id))
+    end
+  end
+
   describe "one email per user per run" do
     it "sends only one email even if multiple phases would trigger" do
       # Simulate a user whose server was off for a long time:

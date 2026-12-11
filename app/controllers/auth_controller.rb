@@ -13,7 +13,7 @@ class AuthController < ApplicationController
   def create
     email = form_value(:email)&.downcase&.strip
 
-    if email.present? && email.match?(URI::MailTo::EMAIL_REGEXP)
+    if email.present? && email.length <= AppConfig.email_max_length && email.match?(URI::MailTo::EMAIL_REGEXP)
       unless AppConfig.allowlisted_email?(email)
         flash[:alert] = "This instance is private. Your email isn't authorized."
         return redirect_to login_path
