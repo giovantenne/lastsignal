@@ -127,7 +127,6 @@ Health check: `http://YOUR_SERVER/up` should return `200`.
 
 - **[Kamal](docs/deploy-kamal.md)**: build and deploy over SSH with Kamal's own TLS proxy, using `config/deploy.yml`.
 - **[docker-compose in depth](docs/deploy-docker-compose.md)**: reverse proxy, updating, building from source, email deliverability, storage backups.
-- **[Encryption format](docs/encryption.md)**: what is stored, the hybrid key format, how recipients with an older key update it, known limits.
 - **[Development](docs/development.md)**: local stack with letter_opener, Docker quick trial with Mailhog, the E2EE demo flow and the test suite.
 
 ## ⚙️ Defaults
