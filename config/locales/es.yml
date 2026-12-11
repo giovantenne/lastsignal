@@ -1,21 +1,24 @@
-# Texts for the people the account owner sends things to: recipients (the
-# invite, the key update and the delivery, pages and emails) and the trusted
-# contact (the ping email and its page). Each of them reads these in the
-# language the owner chose for them (Recipient#locale, TrustedContact#locale).
-# The owner's own pages and emails are in English and not translated yet.
-#
-# Every key here must also be in the other locale files: see
-# spec/i18n/locale_files_spec.rb. Pages read the texts their scripts show
-# from the `script` keys.
-#
-# Be aware that YAML interprets the following case-insensitive strings as
-# booleans: `true`, `false`, `on`, `off`, `yes`, `no`. Therefore, these strings
-# must be quoted to be interpreted as strings.
+# Spanish texts for recipients and trusted contacts. The keys are those of
+# config/locales/en.yml, which explains what they are for; keep the two files
+# with the same keys (spec/i18n/locale_files_spec.rb). The Spanish is that of
+# Spain (es-ES), avoiding calques from English, and the reader is addressed
+# with "tú".
 
-#Uso es-es (español de España) y trataré de evitar los horribles calcos del inglés que se adueñan muchas veces de las traducciones técnicas
 es:
-  # The language's own name, for the owner's language select.
+  # El nombre del idioma, para el selector de idioma del titular.
   language_name: "Español"
+
+  date:
+    abbr_day_names: [dom, lun, mar, mié, jue, vie, sáb]
+    day_names: [domingo, lunes, martes, miércoles, jueves, viernes, sábado]
+    abbr_month_names: [~, ene, feb, mar, abr, may, jun, jul, ago, sept, oct, nov, dic]
+    month_names: [~, enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre]
+
+  support:
+    array:
+      words_connector: ", "
+      two_words_connector: " y "
+      last_word_connector: " y "
 
   time:
     formats:

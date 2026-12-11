@@ -55,7 +55,7 @@ module LastsignalApp
     # language the owner chose for them (Recipient#locale,
     # TrustedContact#locale); everything else is in English. A text missing
     # in another language is shown in English.
-    config.i18n.available_locales = [ :en, :it, :de ]
+    config.i18n.available_locales = [ :en, :it, :de, :es ]
     config.i18n.default_locale = :en
     config.i18n.fallbacks = [ :en ]
   end
