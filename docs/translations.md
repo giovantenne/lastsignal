@@ -20,11 +20,7 @@ Write plainly and address the reader directly (informal where the language has t
 
 ## Review
 
-A new language is merged when:
-
-- a second native speaker, not the translator, has read the whole file in the pull request, with care for the security texts (the passphrase, the warnings about links and about never sending the passphrase to anyone);
-- the maintainer has compared a translation back into English with the original, for the meaning of those texts;
-- the checks pass.
+The maintainer reviews each new language with an AI model, which reads the whole file against the English and translates it back, with particular care for the security texts (the passphrase, the warnings about links and about never sending the passphrase to anyone). A language is merged once that review is done and the checks pass.
 
 ## When an English text changes
 
