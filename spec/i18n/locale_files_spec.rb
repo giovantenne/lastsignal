@@ -101,7 +101,10 @@ RSpec.describe "Locale files" do
   # each: a second file, or an "en:" block at the end of another language's
   # file, would replace texts without passing through the checks above.
   it "loads each language from its own file only, and nothing else from the app" do
-    app_files = I18n.load_path.map(&:to_s).select { |path| path.start_with?(Rails.root.to_s) }
+    # Gems may be installed inside the app (vendor/bundle in CI); their files
+    # are not the app's.
+    gems = Bundler.bundle_path.to_s
+    app_files = I18n.load_path.map(&:to_s).select { |path| path.start_with?(Rails.root.to_s) && !path.start_with?(gems) }
     expected = I18n.available_locales.map { |locale| Rails.root.join("config/locales/#{locale}.yml").to_s }
     expect(app_files).to match_array(expected)
 
