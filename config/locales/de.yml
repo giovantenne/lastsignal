@@ -1,20 +1,23 @@
-# Texts for the people the account owner sends things to: recipients (the
-# invite, the key update and the delivery, pages and emails) and the trusted
-# contact (the ping email and its page). Each of them reads these in the
-# language the owner chose for them (Recipient#locale, TrustedContact#locale).
-# The owner's own pages and emails are in English and not translated yet.
-#
-# Every key here must also be in the other locale files: see
-# spec/i18n/locale_files_spec.rb. Pages read the texts their scripts show
-# from the `script` keys.
-#
-# Be aware that YAML interprets the following case-insensitive strings as
-# booleans: `true`, `false`, `on`, `off`, `yes`, `no`. Therefore, these strings
-# must be quoted to be interpreted as strings.
+# German texts for recipients and trusted contacts. The keys are those of
+# config/locales/en.yml, which explains what they are for; keep the two files
+# with the same keys (spec/i18n/locale_files_spec.rb). The reader is
+# addressed with "du".
 
 de:
   # Der eigene Name der Sprache, für die Sprachauswahl des Inhabers.
   language_name: "Deutsch"
+
+  date:
+    abbr_day_names: [So, Mo, Di, Mi, Do, Fr, Sa]
+    day_names: [Sonntag, Montag, Dienstag, Mittwoch, Donnerstag, Freitag, Samstag]
+    abbr_month_names: [~, Jan., Feb., März, Apr., Mai, Juni, Juli, Aug., Sep., Okt., Nov., Dez.]
+    month_names: [~, Januar, Februar, März, April, Mai, Juni, Juli, August, September, Oktober, November, Dezember]
+
+  support:
+    array:
+      words_connector: ", "
+      two_words_connector: " und "
+      last_word_connector: " und "
 
   time:
     formats:

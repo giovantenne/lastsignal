@@ -20,7 +20,7 @@ RSpec.describe HasLocale do
     end
 
     it "refuses a language that is not available, or none" do
-      [ "fr", "", nil, "IT" ].each do |locale|
+      [ "xx", "", nil, "IT" ].each do |locale|
         record.locale = locale
         expect(record).not_to be_valid
         expect(record.errors[:locale]).to be_present
@@ -35,15 +35,15 @@ RSpec.describe HasLocale do
 
     # A language later taken out of the app.
     it "falls back to English for a stored language that is no longer available" do
-      record.update_column(:locale, "fr")
+      record.update_column(:locale, "xx")
       expect(record.reload.i18n_locale).to eq(:en)
     end
 
-    it "still saves with a stored language that is no longer available, and refuses it as a new choice" do
-      record.update_column(:locale, "fr")
+    it "still saves with a stored language that is no longer available, and refuses another unavailable one" do
+      record.update_column(:locale, "xx")
 
       expect { record.reload.update!(name: "Another name") }.not_to raise_error
-      expect(record.update(locale: "de")).to be(false)
+      expect(record.update(locale: "yy")).to be(false)
     end
   end
 
