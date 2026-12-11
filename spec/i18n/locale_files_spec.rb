@@ -60,36 +60,58 @@ RSpec.describe "Locale files" do
 
   # Texts are inserted into pages and emails, those of "_html" keys without
   # escaping: a translation that added a link, markup or an address could put
-  # a phishing link in the email that asks for a passphrase. No English text
-  # has any of these, so no translation may have them either; anything the
-  # page needs (an address, a name, a link) comes in through a placeholder.
+  # a phishing link in the email that asks for a passphrase. No text may have
+  # any of these; anything a text needs (an address, a name, a link) comes in
+  # through a placeholder, filled and escaped by the app.
   MARKUP_OR_ADDRESS = {
-    "markup" => /[<>]|&[#\w]+;/,
-    "a web address" => %r{://|\bwww\.|\b[\p{L}\d-]+\.[\p{L}]{2,}\b}i,
-    "an email address" => /[^\s@]@[^\s@]/
+    # Tags, and character references, which HTML decodes with or without ";".
+    "markup" => /[<>]|&[#\p{L}]/,
+    "a web address" => %r{://|\bwww\.|\b[\p{L}\d-]+\.\p{L}{2,}\b|\b\d{1,3}(?:\.\d{1,3}){3}\b}i,
+    "an email address" => /[^\s@]@[^\s@]/,
+    # Zero-width and direction marks, which can hide any of the above.
+    "an invisible character" => /\p{Cf}/
   }.freeze
 
-  it "has no markup, web address or email address that the English text does not have" do
-    english = flatten(translations(:en))
+  # Abbreviations that look like a domain to the pattern above ("p.ej.",
+  # "Sig.ra"). A language that needs one adds it here, in the pull request
+  # that adds the language, where the reviewer sees it.
+  ABBREVIATIONS = %w[].freeze
 
+  def offending(value, pattern)
+    text = ABBREVIATIONS.reduce(value.to_s) { |stripped, abbreviation| stripped.gsub(abbreviation, " ") }
+    text[pattern]
+  end
+
+  it "has no markup, web address, email address or invisible character in any text" do
     I18n.available_locales.each do |locale|
       flatten(translations(locale)).each do |key, text|
         Array(text).each do |value|
           MARKUP_OR_ADDRESS.each do |what, pattern|
-            next if Array(english[key]).any? { |source| source.to_s.match?(pattern) }
-
-            expect(value.to_s).not_to match(pattern), "#{locale}.#{key} contains #{what}: #{value.inspect}"
+            found = offending(value, pattern)
+            expect(found).to be_nil, "#{locale}.#{key} contains #{what}: #{found.inspect} in #{value.inspect}. " \
+              "Texts may not contain markup, web or email addresses; if it is an abbreviation " \
+              "(\"p.ej.\"), add it to ABBREVIATIONS in #{__FILE__}."
           end
         end
       end
     end
   end
 
-  it "has no markup, web address or email address in any English text, so the rule above holds" do
-    flatten(translations(:en)).each do |key, text|
-      MARKUP_OR_ADDRESS.each do |what, pattern|
-        expect(Array(text).join(" ")).not_to match(pattern), "en.#{key} contains #{what}"
-      end
+  # I18n loads every file under config/locales, and every top-level key of
+  # each: a second file, or an "en:" block at the end of another language's
+  # file, would replace texts without passing through the checks above.
+  it "loads each language from its own file only, and nothing else from the app" do
+    app_files = I18n.load_path.map(&:to_s).select { |path| path.start_with?(Rails.root.to_s) }
+    expected = I18n.available_locales.map { |locale| Rails.root.join("config/locales/#{locale}.yml").to_s }
+    expect(app_files).to match_array(expected)
+
+    on_disk = Dir.glob(Rails.root.join("config/locales/**/*")).select { |path| File.file?(path) }
+    expect(on_disk).to match_array(expected)
+
+    I18n.available_locales.each do |locale|
+      documents = YAML.load_stream(File.read(Rails.root.join("config/locales/#{locale}.yml")))
+      expect(documents.size).to eq(1), "config/locales/#{locale}.yml has #{documents.size} documents"
+      expect(documents.first.keys).to eq([ locale.to_s ]), "config/locales/#{locale}.yml has #{documents.first.keys.inspect}"
     end
   end
 

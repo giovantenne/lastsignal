@@ -5,6 +5,15 @@ require "rails_helper"
 # The owner chooses the language of each recipient's and of the trusted
 # contact's emails and pages. The owner's own pages stay in English.
 RSpec.describe "Choosing the language of recipients and the trusted contact", type: :request do
+  # Each language, named in itself, in the order of available_locales.
+  let(:language_choices) do
+    I18n.available_locales.map { |locale| [ I18n.t(:language_name, locale: locale), locale.to_s ] }
+  end
+
+  it "offers English and Italian" do
+    expect(language_choices).to include([ "English", "en" ], [ "Italiano", "it" ])
+  end
+
   let(:user) { create(:user) }
 
   before { sign_in_as(user) }
@@ -23,7 +32,7 @@ RSpec.describe "Choosing the language of recipients and the trusted contact", ty
 
       expect(response.body).to include("Language of emails and pages")
       select = language_select("recipient[locale]")
-      expect(options(select)).to eq([ [ "English", "en" ], [ "Italiano", "it" ] ])
+      expect(options(select)).to eq(language_choices)
       expect(select.at_css("option[selected]")["value"]).to eq("en")
     end
 
@@ -61,7 +70,7 @@ RSpec.describe "Choosing the language of recipients and the trusted contact", ty
       get edit_recipient_path(recipient)
 
       select = language_select("recipient[locale]")
-      expect(options(select)).to eq([ [ "English", "en" ], [ "Italiano", "it" ] ])
+      expect(options(select)).to eq(language_choices)
       expect(select.at_css("option[selected]")["value"]).to eq("it")
     end
 
@@ -107,7 +116,7 @@ RSpec.describe "Choosing the language of recipients and the trusted contact", ty
       get edit_account_path
 
       select = language_select("user[trusted_contact_attributes][locale]")
-      expect(options(select)).to eq([ [ "English", "en" ], [ "Italiano", "it" ] ])
+      expect(options(select)).to eq(language_choices)
       expect(select.at_css("option[selected]")["value"]).to eq("en")
     end
 
