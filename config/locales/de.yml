@@ -1,0 +1,300 @@
+# German texts for recipients and trusted contacts. The keys are those of
+# config/locales/en.yml, which explains what they are for; keep the two files
+# with the same keys (spec/i18n/locale_files_spec.rb). The reader is
+# addressed with "du".
+
+de:
+  # Der eigene Name der Sprache, für die Sprachauswahl des Inhabers.
+  language_name: "Deutsch"
+
+  date:
+    abbr_day_names: [So, Mo, Di, Mi, Do, Fr, Sa]
+    day_names: [Sonntag, Montag, Dienstag, Mittwoch, Donnerstag, Freitag, Samstag]
+    abbr_month_names: [~, Jan., Feb., März, Apr., Mai, Juni, Juli, Aug., Sep., Okt., Nov., Dez.]
+    month_names: [~, Januar, Februar, März, April, Mai, Juni, Juli, August, September, Oktober, November, Dezember]
+
+  support:
+    array:
+      words_connector: ", "
+      two_words_connector: " und "
+      last_word_connector: " und "
+
+  time:
+    formats:
+      day: "%d.%m.%Y"
+      day_and_time: "%d.%m.%Y um %H:%M UTC"
+
+  layouts:
+    public:
+      meta_description: "Verschlüsselte Nachrichten für den Ernstfall sicher an deine Liebsten zustellen"
+      logo_alt: "LastSignal-Logo"
+      security_notice_title: "Sicherheitshinweis"
+      security_notice_body: "LastSignal wird dich niemals bitten, deine Passphrase per E-Mail oder an irgendjemanden zu senden. Du gibst sie nur auf dieser Website ein. Prüfe immer, ob du auf der richtigen Website bist, bevor du sensible Daten eingibst."
+
+  invites:
+    notices:
+      invalid_link: "Ungültiger Einladungslink."
+      already_accepted: "Du hast diese Einladung bereits angenommen."
+      expired: "Diese Einladung ist abgelaufen. Wende dich an den Absender, damit er sie erneut sendet."
+      expired_or_used: "Diese Einladung ist abgelaufen oder wurde bereits verwendet."
+      missing_parameters: "Erforderliche Parameter fehlen."
+      invalid_kdf_params: "Ungültige Parameter zur Schlüsselableitung."
+      unsupported_key_version: "Nicht unterstützte Schlüsselversion. Bitte lade die Seite neu und versuche es erneut."
+      registered: "Dein Verschlüsselungsschlüssel wurde registriert."
+    show:
+      title: "Einladung annehmen – LastSignal"
+      heading: "Richte deinen Verschlüsselungsschlüssel ein"
+      added_you_html: "%{sender} hat dich als Empfänger bei LastSignal hinzugefügt."
+      what_is_title: "Was ist LastSignal?"
+      what_is_body: "LastSignal ist ein digitaler Lebenszeichen-Dienst („Dead-Man's-Switch“). Wenn der Absender aufhört, sich regelmäßig bei LastSignal zu melden, werden dir die für dich vorbereiteten verschlüsselten Nachrichten automatisch zugestellt. Du benötigst deine Passphrase, um diese Nachrichten zu entschlüsseln und zu lesen."
+      passphrase_label: "Erstelle deine Passphrase"
+      passphrase_placeholder: "Gib eine starke Passphrase ein (mind. 12 Zeichen)"
+      passphrase_help_html: "Verwende eine Mischung aus Wörtern, Zahlen und Symbolen. Mindestens 12 Zeichen. Diese Passphrase wird %{never_sent}."
+      passphrase_never_sent: "niemals an unseren Server gesendet"
+      confirm_label: "Passphrase bestätigen"
+      confirm_placeholder: "Bestätige deine Passphrase"
+      hint_label: "Passphrase-Hinweis (optional)"
+      hint_placeholder: "Beispiel: Erste gemeinsame Reise + Jahr"
+      hint_help_html: "Dieser Hinweis ist %{not_encrypted} und wird im Klartext auf dem Server gespeichert. Er kann für den Absender sichtbar sein."
+      hint_not_encrypted: "nicht verschlüsselt"
+      status_generating: "Verschlüsselungsschlüssel wird erzeugt ..."
+      submit: "Verschlüsselungsschlüssel erzeugen"
+      success_title: "Alles erledigt!"
+      success_body: "Dein Verschlüsselungsschlüssel wurde registriert. Wenn Nachrichten zugestellt werden, erhältst du eine E-Mail mit einem Link, um sie mit deiner Passphrase zu entschlüsseln."
+      warning_title: "Wichtig: Merke dir deine Passphrase!"
+      warning_only_way_html: "Deine Passphrase ist der %{only_way}, um an dich gesendete Nachrichten zu entschlüsseln"
+      warning_only_way: "einzige Weg"
+      warning_cannot_recover: "Wir können deine Passphrase weder wiederherstellen noch zurücksetzen – sie verlässt niemals deinen Browser"
+      warning_write_down: "Schreibe sie auf und bewahre sie an einem sicheren Ort auf"
+      warning_if_forgotten: "Wenn du sie vergisst, kannst du keine deiner Nachrichten lesen"
+      script:
+        too_short: "Die Passphrase muss mindestens 12 Zeichen lang sein."
+        mismatch: "Die Passphrasen stimmen nicht überein."
+        deriving: "Verschlüsselungsschlüssel wird abgeleitet (dies kann einen Moment dauern) ..."
+        generating_keypair: "Schlüsselpaar wird erzeugt ..."
+        registering: "Dein Schlüssel wird registriert ..."
+        register_failed: "Schlüssel konnte nicht registriert werden"
+        generic_error: "Ein Fehler ist aufgetreten. Bitte versuche es erneut."
+        unsupported_key_version: "Nicht unterstützte Schlüsselversion: %{version}"
+        rate_limited: "Zu viele Versuche. Bitte warte kurz und versuche es erneut."
+
+  key_updates:
+    notices:
+      link_locked: "Dieser Link funktioniert nicht mehr, weil zu oft eine falsche Passphrase eingegeben wurde. Frag den Absender nach einem neuen Link."
+      link_invalid: "Dieser Link ist abgelaufen oder wurde bereits verwendet. Frag den Absender nach einem neuen Link."
+      sender_delivered: "Das Konto des Absenders ist jetzt schreibgeschützt, daher kann dein Schlüssel nicht aktualisiert werden. Deine Nachrichten lassen sich weiterhin mit deiner Passphrase öffnen."
+      unsupported_key_version: "Nicht unterstützte Schlüsselversion. Bitte lade die Seite neu und versuche es erneut."
+      envelope_not_rewrapped: "Jede Nachricht muss auf den neuen Schlüssel umgestellt werden. Bitte lade die Seite neu und versuche es erneut."
+      proof_invalid: "Dein Schlüssel konnte nicht verifiziert werden. Bitte lade die Seite neu und versuche es erneut."
+      envelopes_changed: "Deine Nachrichten haben sich geändert, während diese Seite geöffnet war. Bitte lade die Seite neu und gib deine Passphrase erneut ein."
+      incomplete: "Dein Schlüssel konnte nicht aktualisiert werden. Es wurde nichts geändert. Bitte versuche es später erneut."
+      already_up_to_date: "Dein Schlüssel ist bereits aktuell."
+      expired: "Dieser Link ist abgelaufen. Frag den Absender nach einem neuen Link."
+      malformed_parameters: "Fehlende oder fehlerhafte Parameter."
+      wrong_passphrase_locked: "Diese Passphrase passt nicht zu deinem Schlüssel, und dieser Link erlaubt keine weiteren Versuche, daher funktioniert er nicht mehr. Es wurde nichts geändert. Wende dich an %{sender}, damit du einen neuen Link bekommst."
+      wrong_passphrase:
+        one: "Diese Passphrase passt nicht zu deinem Schlüssel. Prüfe sie und versuche es erneut. Dieser Link erlaubt noch einen Versuch."
+        other: "Diese Passphrase passt nicht zu deinem Schlüssel. Prüfe sie und versuche es erneut. Dieser Link erlaubt noch %{count} Versuche."
+      not_saved: "Dein Schlüssel konnte nicht aktualisiert werden, und es wurde nichts geändert. Bitte informiere %{sender}: %{errors}"
+    show:
+      title: "Verschlüsselungsschlüssel aktualisieren – LastSignal"
+      heading: "Aktualisiere deinen Verschlüsselungsschlüssel"
+      asked_you_html: "%{sender} hat dich gebeten, den Schlüssel zu aktualisieren, der die für dich vorbereiteten Nachrichten bei LastSignal schützt."
+      why_title: "Wozu das dient"
+      why_body: "Als du die Einladung angenommen hast, hat dein Browser aus deiner Passphrase einen Verschlüsselungsschlüssel erzeugt. LastSignal verwendet jetzt eine neuere Art von Schlüssel, die auch Angriffen durch zukünftige Quantencomputer widersteht. Nur du kannst ihn erzeugen, denn er entsteht aus deiner Passphrase."
+      how_body_html: "Gib die Passphrase ein, die du beim Annehmen der Einladung gewählt hast. Dein Browser prüft sie, erzeugt daraus den neuen Schlüssel und stellt die bereits auf dich wartenden Nachrichten auf den neuen Schlüssel um. %{stays_same} und verlässt niemals diesen Browser."
+      how_stays_same: "Deine Passphrase bleibt dieselbe"
+      form_title: "Gib deine Passphrase ein"
+      passphrase_label: "Passphrase"
+      passphrase_placeholder: "Die Passphrase, die du beim Annehmen der Einladung gewählt hast"
+      hint_label: "Dein Hinweis"
+      status_checking: "Deine Passphrase wird geprüft ..."
+      submit: "Meinen Schlüssel aktualisieren"
+      success_title: "Dein Schlüssel ist aktualisiert"
+      success_body: "Es gibt nichts weiter zu tun, und wir fordern dich nicht erneut dazu auf. Falls dich eine weitere E-Mail bittet, deinen Schlüssel zu aktualisieren, frag bei %{sender} nach, bevor du dem Link folgst. Bewahre deine Passphrase sicher auf – du benötigst sie weiterhin, um die Nachrichten von %{sender} lesen zu können."
+      safety_title: "Bevor du deine Passphrase eingibst"
+      safety_check_address_html: "Prüfe, ob die Adresse dieser Seite mit %{address} beginnt."
+      safety_unexpected: "Wenn %{sender} dir das nicht angekündigt hat oder du deinen Schlüssel bereits aktualisiert hast, frag erst bei %{sender} nach, bevor du fortfährst."
+      safety_never_asks: "LastSignal bittet dich niemals, deine Passphrase per E-Mail oder an irgendjemanden zu senden."
+      safety_cannot_remember: "Wenn du dich nicht an deine Passphrase erinnerst, verlasse diese Seite – es ändert sich nichts. Sag %{sender} Bescheid, denn ohne sie kannst du die Nachrichten nicht lesen."
+      safety_attempts: "Nach %{max} falschen Passphrasen funktioniert dieser Link nicht mehr, und %{sender} muss dir einen neuen senden."
+      script:
+        enter_passphrase: "Bitte gib deine Passphrase ein."
+        checking: "Deine Passphrase wird geprüft (dies kann einen Moment dauern) ..."
+        check_failed: "Deine Passphrase konnte nicht geprüft werden. Bitte versuche es erneut."
+        making_key: "Dein neuer Schlüssel wird erzeugt ..."
+        moving_messages: "Deine Nachrichten werden auf den neuen Schlüssel umgestellt ..."
+        rewrap_failed: "Eine deiner Nachrichten konnte nicht auf den neuen Schlüssel umgestellt werden, daher wurde nichts geändert. Bitte informiere %{sender}."
+        saving: "Dein neuer Schlüssel wird gespeichert ..."
+        confirm_failed: "Wir konnten nicht bestätigen, dass dein Schlüssel aktualisiert wurde. Lade diese Seite neu, um es zu prüfen."
+        generic_error: "Etwas ist schiefgelaufen. Lade diese Seite neu, um zu sehen, ob dein Schlüssel aktualisiert wurde, und versuche es erneut, falls nicht."
+        rate_limited: "Zu viele Versuche. Bitte warte kurz und versuche es erneut."
+
+  delivery:
+    notices:
+      invalid_link: "Ungültiger oder widerrufener Zustellungslink."
+    show:
+      title: "Deine Nachrichten – LastSignal"
+      heading: "Deine Nachrichten"
+      from_html: "Von: %{sender}"
+      pending_title: "Später verfügbare Nachrichten"
+      pending_intro: "Einige Nachrichten werden zeitverzögert zugestellt und sind erst ab den unten genannten Zeitpunkten abrufbar:"
+      available_on: "Nachricht verfügbar ab %{date}"
+      none_title: "Noch keine Nachrichten verfügbar"
+      none_body: "Alle deine Nachrichten werden zeitverzögert zugestellt. Bitte schau an den oben genannten Terminen wieder vorbei."
+      form_title: "Gib deine Passphrase ein"
+      form_intro: "Um deine Nachrichten zu lesen, gib die Passphrase ein, die du bei der ersten Einrichtung deines Kontos erstellt hast. Deine Passphrase verlässt niemals deinen Browser."
+      passphrase_label: "Passphrase"
+      passphrase_placeholder: "Gib deine Passphrase ein"
+      hint_question: "Brauchst du einen Hinweis?"
+      hint_plaintext: "Dieser Hinweis wird im Klartext auf dem Server gespeichert."
+      status_decrypting: "Nachrichten werden entschlüsselt ..."
+      decrypted: "Nachrichten erfolgreich entschlüsselt"
+      security_title: "Sicherheitsinformationen"
+      security_never_sent: "Deine Passphrase wird niemals an unseren Server gesendet"
+      security_never_ask: "Wir werden dich niemals bitten, deine Passphrase per E-Mail oder an irgendjemanden zu senden"
+      security_in_browser: "Die Entschlüsselung erfolgt vollständig in deinem Browser"
+      security_same_link: "Du kannst diese Seite über denselben Link erneut aufrufen"
+      script:
+        decrypt: "Nachrichten entschlüsseln"
+        decrypting: "Wird entschlüsselt ..."
+        show_hint: "Hinweis anzeigen"
+        hide_hint: "Hinweis ausblenden"
+        enter_passphrase: "Bitte gib deine Passphrase ein."
+        decrypting_messages: "Nachrichten werden entschlüsselt ..."
+        fetching: "Verschlüsselte Nachrichten werden abgerufen ..."
+        fetch_failed: "Nachrichten konnten nicht abgerufen werden"
+        deriving: "Verschlüsselungsschlüssel wird abgeleitet ..."
+        decrypting_message: "Nachricht %{number} wird entschlüsselt ..."
+        message_failed: "Entschlüsselung fehlgeschlagen. Die Passphrase ist möglicherweise falsch."
+        none_decrypted: "Es konnte keine Nachricht entschlüsselt werden. Bitte prüfe deine Passphrase."
+        generic_error: "Entschlüsselung fehlgeschlagen. Bitte prüfe deine Passphrase."
+        untitled: "Unbenannte Nachricht"
+
+  trusted_contacts:
+    notices:
+      invalid_link: "Ungültiger oder abgelaufener Link für Vertrauenspersonen."
+    show:
+      title: "Bestätigung als Vertrauensperson – LastSignal"
+      heading: "Status bestätigen"
+      listed_you_html: "%{owner} hat dich als Vertrauensperson eingetragen. Falls %{owner} lebt, aber gerade nicht antworten kann, kannst du die Zustellung der Nachrichten für kurze Zeit pausieren."
+      extends_html: "Durch die Bestätigung wird die Zustellung um %{duration} verschoben. Zugriff auf Nachrichten erhältst du dadurch nicht."
+      # Im Deutschen korrekter Singular bei 1 Tag (Rails wählt `one` für count == 1).
+      duration:
+        one: "%{count} Tag"
+        other: "%{count} Tage"
+      submit: "Bestätigen, dass alles in Ordnung ist"
+    success:
+      title: "Bestätigung erhalten – LastSignal"
+      heading: "Bestätigung erhalten"
+      paused_until_html: "Danke für die Bestätigung. Die Zustellung ist bis zum %{until} pausiert."
+      close_page: "Du kannst diese Seite jetzt schließen."
+
+  recipient_mailer:
+    footer:
+      privacy_policy: "Datenschutzerklärung"
+      automated: "Dies ist eine automatische Nachricht von %{app_name}. Bitte antworte nicht auf diese E-Mail."
+    invite:
+      subject: "%{sender} hat dich als Empfänger bei %{app_name} hinzugefügt"
+      title: "Du wurdest als Empfänger bei %{app_name} hinzugefügt"
+      heading: "Du wurdest als Empfänger hinzugefügt"
+      added_you_html: "%{sender} hat dich als Empfänger bei %{app_name} hinzugefügt."
+      added_you: "%{sender} hat dich als Empfänger bei %{app_name} hinzugefügt."
+      what_is_title: "Was ist %{app_name}?"
+      what_is_body: "%{app_name} ist ein digitaler Lebenszeichen-Dienst („Dead-Man's-Switch“). Wenn %{sender} aufhört, sich regelmäßig bei %{app_name} zu melden, werden alle verschlüsselten Nachrichten, die für dich vorbereitet wurden, automatisch zugestellt."
+      todo_title: "Was du tun musst"
+      todo_body: "Um verschlüsselte Nachrichten zu erhalten, musst du deinen Verschlüsselungsschlüssel einrichten. Dazu erstellst du eine sichere Passphrase, die nur du kennst."
+      button: "Richte deinen Verschlüsselungsschlüssel ein"
+      link_intro: "Richte deinen Verschlüsselungsschlüssel hier ein:"
+      # Im Deutschen korrekter Singular bei 1 Tag (Rails wählt `one` für count == 1).
+      expires:
+        one: "Dieser Einladungslink läuft in %{count} Tag ab."
+        other: "Dieser Einladungslink läuft in %{count} Tagen ab."
+      remember_title: "Wichtig: Merke dir deine Passphrase!"
+      remember_body: "Deine Passphrase ist der einzige Weg, an dich gesendete Nachrichten zu entschlüsseln. Wir können sie nicht wiederherstellen, wenn du sie vergisst. Schreibe sie auf und bewahre sie an einem sicheren Ort auf."
+      security_title: "Sicherheitshinweis"
+      security_body_html: "%{app_name} wird dich niemals bitten, deine Passphrase an irgendjemanden zu senden – weder per E-Mail noch auf andere Weise. Du gibst sie ausschließlich auf dieser Website unter %{site} ein: um deine Nachrichten zu öffnen und, höchstens einmal, um deinen Verschlüsselungsschlüssel zu aktualisieren, falls %{sender} dich darum bittet. Wenn du diese E-Mail nicht erwartet hast oder %{sender} nicht kennst, kannst du sie getrost ignorieren."
+      security_body: "%{app_name} wird dich niemals bitten, deine Passphrase an irgendjemanden zu senden – weder per E-Mail noch auf andere Weise. Du gibst sie ausschließlich auf dieser Website unter %{site} ein: um deine Nachrichten zu öffnen und, höchstens einmal, um deinen Verschlüsselungsschlüssel zu aktualisieren, falls %{sender} dich darum bittet. Wenn du diese E-Mail nicht erwartet hast oder %{sender} nicht kennst, kannst du sie getrost ignorieren."
+    key_update_request:
+      subject: "%{sender} bittet dich, deinen Verschlüsselungsschlüssel bei %{app_name} zu aktualisieren"
+      title: "Bitte aktualisiere deinen Verschlüsselungsschlüssel bei %{app_name}"
+      heading: "Bitte aktualisiere deinen Verschlüsselungsschlüssel"
+      asked_you_html: "%{sender} hat dich gebeten, den Verschlüsselungsschlüssel zu aktualisieren, der die für dich vorbereiteten Nachrichten bei %{app_name} schützt."
+      asked_you: "%{sender} hat dich gebeten, den Verschlüsselungsschlüssel zu aktualisieren, der die für dich vorbereiteten Nachrichten bei %{app_name} schützt."
+      why_title: "Warum?"
+      why_body: "Als du die Einladung von %{sender} angenommen hast, hat dein Browser aus deiner Passphrase einen Verschlüsselungsschlüssel erzeugt. %{app_name} verwendet jetzt eine neuere Art von Schlüssel, die auch Angriffen durch zukünftige Quantencomputer widersteht. Nur du kannst ihn erzeugen, denn er entsteht aus deiner Passphrase."
+      todo_title: "Was du tun musst"
+      todo_body: "Öffne den unten stehenden Link und gib die Passphrase ein, die du beim Annehmen der Einladung gewählt hast. Dein Browser prüft sie und stellt die auf dich wartenden Nachrichten auf den neuen Schlüssel um. Deine Passphrase bleibt dieselbe und wird niemals an uns gesendet."
+      button: "Aktualisiere deinen Schlüssel"
+      copy_url: "Oder kopiere diese URL und füge sie in deinen Browser ein:"
+      link_intro: "Aktualisiere deinen Schlüssel hier:"
+      # Im Deutschen korrekter Singular bei 1 Tag (Rails wählt `one` für count == 1).
+      expires:
+        one: "Dieser Link läuft in %{count} Tag ab und funktioniert nur einmal."
+        other: "Dieser Link läuft in %{count} Tagen ab und funktioniert nur einmal."
+      security_title: "Sicherheitshinweis"
+      security_body_html: "%{app_name} wird dich niemals bitten, deine Passphrase per E-Mail oder an irgendjemanden zu senden. Gib sie nur auf der Seite ein, die dieser Link öffnet und deren Adresse mit %{site} beginnt. Wenn %{sender} dir diese E-Mail nicht angekündigt hat, frag bei %{sender} nach, bevor du fortfährst. Das ist nur einmal nötig: Wenn du deinen Schlüssel bereits aktualisiert hast und wieder so eine E-Mail bekommst, folge dem Link nicht, bevor du bei %{sender} nachgefragt hast."
+      security_body: "%{app_name} wird dich niemals bitten, deine Passphrase per E-Mail oder an irgendjemanden zu senden. Gib sie nur auf der Seite ein, die dieser Link öffnet und deren Adresse mit %{site} beginnt. Wenn %{sender} dir diese E-Mail nicht angekündigt hat, frag bei %{sender} nach, bevor du fortfährst. Das ist nur einmal nötig: Wenn du deinen Schlüssel bereits aktualisiert hast und wieder so eine E-Mail bekommst, folge dem Link nicht, bevor du bei %{sender} nachgefragt hast."
+      forgotten: "Wenn du dich nicht an deine Passphrase erinnern kannst, ändert sich nichts, wenn du diese E-Mail ignorierst, aber sag bitte %{sender} Bescheid: Du benötigst die Passphrase, um die Nachrichten von %{sender} zu lesen."
+    delivery:
+      subject:
+        one: "Bei %{app_name} wartet %{count} Nachricht auf dich"
+        other: "Bei %{app_name} warten %{count} Nachrichten auf dich"
+      title: "Bei %{app_name} warten Nachrichten auf dich"
+      heading:
+        one: "Du hast %{count} Nachricht"
+        other: "Du hast %{count} Nachrichten"
+      prepared_html:
+        one: "%{sender} hat eine verschlüsselte Nachricht für dich bei %{app_name} vorbereitet."
+        other: "%{sender} hat verschlüsselte Nachrichten für dich bei %{app_name} vorbereitet."
+      prepared:
+        one: "%{sender} hat eine verschlüsselte Nachricht für dich bei %{app_name} vorbereitet."
+        other: "%{sender} hat verschlüsselte Nachrichten für dich bei %{app_name} vorbereitet."
+      available_and_later: "%{available_now} und %{later}."
+      available_now:
+        one: "%{count} Nachricht ist jetzt verfügbar"
+        other: "%{count} Nachrichten sind jetzt verfügbar"
+      later:
+        one: "%{count} wird später verfügbar"
+        other: "%{count} werden später verfügbar"
+      all_available:
+        one: "Diese Nachricht ist jetzt verfügbar."
+        other: "Diese Nachrichten sind jetzt verfügbar."
+      all_delayed:
+        one: "Diese Nachricht wird zeitverzögert zugestellt und ist erst später abrufbar."
+        other: "Diese Nachrichten werden zeitverzögert zugestellt und sind erst später abrufbar."
+      button_read:
+        one: "Nachricht lesen"
+        other: "Nachrichten lesen"
+      button_details: "Details anzeigen"
+      link_read:
+        one: "Nachricht hier lesen:"
+        other: "Nachrichten hier lesen:"
+      link_details: "Details hier anzeigen:"
+      delayed_title: "Nachrichten mit verzögerter Zustellung"
+      delayed_intro:
+        one: "Die folgende Nachricht wird ab dem angegebenen Datum verfügbar:"
+        other: "Die folgenden Nachrichten werden ab den angegebenen Daten verfügbar:"
+      untitled: "Unbenannte Nachricht"
+      passphrase_title: "Du benötigst deine Passphrase"
+      passphrase_body:
+        one: "Um diese Nachricht zu entschlüsseln und zu lesen, musst du die Passphrase eingeben, die du bei der ersten Einrichtung deines Kontos erstellt hast. Wenn du deine Passphrase vergessen hast, kann die Nachricht nicht wiederhergestellt werden."
+        other: "Um diese Nachrichten zu entschlüsseln und zu lesen, musst du die Passphrase eingeben, die du bei der ersten Einrichtung deines Kontos erstellt hast. Wenn du deine Passphrase vergessen hast, können die Nachrichten nicht wiederhergestellt werden."
+      link_stays_active:
+        one: "Dieser Link bleibt aktiv, damit du jederzeit auf deine Nachricht zugreifen kannst."
+        other: "Dieser Link bleibt aktiv, damit du jederzeit auf deine Nachrichten zugreifen kannst."
+
+  trusted_contact_mailer:
+    ping:
+      subject: "Bestätige, dass es %{owner} gut geht"
+      title: "Status bestätigen"
+      heading: "Bestätige, dass es %{owner} gut geht"
+      listed_you_html: "Du bist als Vertrauensperson für %{owner} bei %{app_name} eingetragen."
+      listed_you: "Du bist als Vertrauensperson für %{owner} bei %{app_name} eingetragen."
+      missed_checkin: "Diese Person hat ihre regelmäßige Rückmeldung versäumt und dich gebeten zu bestätigen, dass sie lebt, aber vorübergehend nicht erreichbar ist."
+      what_it_does: "Wenn du auf die Schaltfläche unten klickst, wird die Zustellung von Nachrichten für einen festgelegten Zeitraum pausiert. Du kannst keine Nachrichten lesen und nicht auf das Konto zugreifen."
+      what_it_does_text: "Dies pausiert die Zustellung von Nachrichten für einen festgelegten Zeitraum. Du kannst keine Nachrichten lesen und nicht auf das Konto zugreifen."
+      button: "Bestätigen, dass alles in Ordnung ist"
+      link_intro: "Hier bestätigen:"
+      ignore: "Wenn du das nicht bestätigen kannst, kannst du diese E-Mail ignorieren."
+      sent_by: "Diese Nachricht wurde von %{app_name} gesendet."

@@ -58,7 +58,7 @@ RSpec.describe "Choosing the language of recipients and the trusted contact", ty
 
     it "refuses a language that is not available" do
       expect {
-        post recipients_path, params: { recipient: { email: "carla@example.com", locale: "fr" } }
+        post recipients_path, params: { recipient: { email: "carla@example.com", locale: "xx" } }
       }.not_to change(Recipient, :count)
 
       expect(response).to have_http_status(:unprocessable_content)
