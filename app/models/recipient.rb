@@ -12,10 +12,17 @@ class Recipient < ApplicationRecord
     accepted: "accepted"
   }, default: :invited
 
+  def self.limit_reached_message
+    "An account can have at most #{AppConfig.recipients_per_user_max} recipients."
+  end
+
   validates :email, presence: true,
                     format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :email, uniqueness: { scope: :user_id, case_sensitive: false }
+  validates :email, length: { maximum: AppConfig.email_max_length }, if: :will_save_change_to_email?
+  validates :name, length: { maximum: AppConfig.name_max_length }, allow_nil: true, if: :will_save_change_to_name?
   validates :passphrase_hint, length: { maximum: 280 }, allow_blank: true
+  validate :recipients_per_user_within_limit, on: :create
 
   before_validation :normalize_email
   before_validation :normalize_passphrase_hint
@@ -359,5 +366,12 @@ class Recipient < ApplicationRecord
 
   def self.digest(raw_token)
     Digest::SHA256.hexdigest(raw_token)
+  end
+
+  def recipients_per_user_within_limit
+    return unless user
+    return if user.recipients.count < AppConfig.recipients_per_user_max
+
+    errors.add(:base, self.class.limit_reached_message)
   end
 end

@@ -2,6 +2,9 @@
 
 require "rails_helper"
 
+RSpec::Matchers.define_negated_matcher :not_change, :change
+RSpec::Matchers.define_negated_matcher :not_have_enqueued_mail, :have_enqueued_mail
+
 RSpec.describe "Recipients", type: :request do
   let(:user) { create(:user) }
 
@@ -32,6 +35,153 @@ RSpec.describe "Recipients", type: :request do
     it "renders new recipient form" do
       get new_recipient_path
       expect(response).to have_http_status(:ok)
+    end
+  end
+
+  describe "POST /recipients when the account has as many recipients as it may" do
+    before do
+      stub_const("AppConfig::RECIPIENTS_PER_USER_MAX", 2)
+      create_list(:recipient, 2, user: user)
+    end
+
+    it "adds none, sends no invite and says why" do
+      expect {
+        post recipients_path, params: { recipient: { email: "one-more@example.com", name: "One more" } }
+      }.to not_change(Recipient, :count).and(not_have_enqueued_mail(RecipientMailer, :invite))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("An account can have at most 2 recipients.")
+    end
+  end
+
+  describe "emails to recipients in a day" do
+    before do
+      stub_const("AppConfig::RECIPIENT_EMAILS_PER_USER_PER_DAY", 2)
+      2.times { |n| post recipients_path, params: { recipient: { email: "first#{n}@example.com" } } }
+    end
+
+    it "adds no recipient once the account has sent as many as it may, and says why" do
+      expect {
+        post recipients_path, params: { recipient: { email: "third@example.com" } }
+      }.to not_change(Recipient, :count).and(not_have_enqueued_mail(RecipientMailer, :invite))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("This account has emailed recipients 2 times in the last 24 hours")
+    end
+
+    it "counts the invites that deleted recipients were sent" do
+      user.recipients.destroy_all
+
+      post recipients_path, params: { recipient: { email: "again@example.com" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "does not change the address of an invited recipient, which would send another" do
+      recipient = user.recipients.first
+
+      expect {
+        patch recipient_path(recipient), params: { recipient: { email: "elsewhere@example.com" } }
+      }.not_to have_enqueued_mail(RecipientMailer, :invite)
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(recipient.reload.email).to eq("first0@example.com")
+    end
+
+    it "still lets other changes through" do
+      recipient = user.recipients.first
+
+      patch recipient_path(recipient), params: { recipient: { name: "A name" } }
+
+      expect(recipient.reload.name).to eq("A name")
+    end
+
+    it "takes an address that differs only in case or spaces as the same one" do
+      recipient = user.recipients.first
+
+      patch recipient_path(recipient), params: { recipient: { email: " FIRST0@Example.com ", name: "Renamed" } }
+
+      expect(recipient.reload.name).to eq("Renamed")
+    end
+
+    it "lets an accepted recipient's address change, which sends no invite" do
+      recipient = user.recipients.first
+      recipient.update_columns(state: "accepted")
+
+      patch recipient_path(recipient), params: { recipient: { email: "moved@example.com" } }
+
+      expect(recipient.reload.email).to eq("moved@example.com")
+    end
+
+    it "does not send an invite again" do
+      recipient = user.recipients.first
+      recipient.update_columns(invite_sent_at: 1.hour.ago)
+
+      expect {
+        post resend_invite_recipient_path(recipient)
+      }.not_to have_enqueued_mail(RecipientMailer, :invite)
+      expect(flash[:alert]).to include("emailed recipients 2 times")
+    end
+
+    it "counts invites sent again, and key update requests" do
+      user.recipients.destroy_all
+      AuditLog.where(user: user, action: "recipient_invite_sent").delete_all
+      AuditLog.create!(user: user, action: "recipient_invite_sent", actor_type: "system")
+      AuditLog.create!(user: user, action: "recipient_key_update_requested", actor_type: "user")
+
+      post recipients_path, params: { recipient: { email: "third@example.com" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "does not send a key update request" do
+      recipient = create(:recipient, :accepted, user: user, key_version: 1)
+
+      expect {
+        post request_key_update_recipient_path(recipient)
+      }.not_to have_enqueued_mail(RecipientMailer, :key_update_request)
+      expect(flash[:alert]).to include("emailed recipients 2 times")
+    end
+
+    it "shows what is wrong with the form before the limit" do
+      post recipients_path, params: { recipient: { email: "not an address" } }
+
+      expect(response.body).to include("Email is invalid")
+      expect(response.body).not_to include("emailed recipients 2 times")
+    end
+
+    it "says so, rather than asking to wait a few minutes, when an invite was also sent recently" do
+      recipient = user.recipients.first
+
+      post resend_invite_recipient_path(recipient)
+
+      expect(flash[:alert]).to include("emailed recipients 2 times")
+    end
+
+    it "shows what is wrong with a new address before the limit" do
+      recipient = user.recipients.first
+
+      patch recipient_path(recipient), params: { recipient: { email: "not an address" } }
+
+      expect(response.body).to include("Email is invalid")
+      expect(response.body).not_to include("emailed recipients 2 times")
+    end
+
+    it "says so, rather than asking to wait a few minutes, when a key update link was also sent recently" do
+      recipient = create(:recipient, :accepted, user: user, key_version: 1)
+      recipient.update_columns(key_update_sent_at: 1.minute.ago)
+
+      post request_key_update_recipient_path(recipient)
+
+      expect(flash[:alert]).to include("emailed recipients 2 times")
+    end
+
+    it "lets the account invite again a day later" do
+      travel 24.hours + 1.minute
+
+      expect {
+        post recipients_path, params: { recipient: { email: "tomorrow@example.com" } }
+      }.to have_enqueued_mail(RecipientMailer, :invite)
     end
   end
 

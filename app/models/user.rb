@@ -21,6 +21,7 @@ class User < ApplicationRecord
   # Validations
   validates :email, presence: true,
                     uniqueness: { case_sensitive: false },
+                    length: { maximum: AppConfig.email_max_length, if: :will_save_change_to_email? },
                     format: { with: URI::MailTo::EMAIL_REGEXP }
 
   validates :checkin_interval_hours,

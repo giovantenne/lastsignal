@@ -13,6 +13,22 @@ RSpec.describe "Client-side cryptography", type: :system do
   describe "from invite to delivery" do
     let(:plaintext) { "Line one.\nLine two, with <html> & “quotes”." }
 
+    it "refuses a message over the size limit before encrypting it" do
+      recipient, invite_token = invite_recipient(author, email: "limit@example.com")
+      accept_invite(recipient, invite_token, passphrase: "a passphrase that is long enough")
+      sign_in_through_browser(author)
+
+      visit new_message_path
+      page.execute_script("document.getElementById('plaintext').value = 'é'.repeat(#{AppConfig.message_max_bytes / 2} + 1)")
+      find("input.recipient-checkbox[value='#{recipient.id}']").check
+      click_on "Encrypt & Save"
+
+      # The server says "Validation failed: ..."; this text, alone, is the page's.
+      expect(page).to have_css("#error-message", exact_text: "The message is too long: at most 64 KB of text.")
+      expect(page).to have_current_path(new_message_path)
+      expect(Message.count).to eq(0)
+    end
+
     it "runs under the production content security policy" do
       _recipient, invite_token = invite_recipient(author, email: "csp@example.com")
       visit accept_invite_path(token: invite_token)

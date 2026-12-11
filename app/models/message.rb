@@ -1,6 +1,12 @@
 # frozen_string_literal: true
 
 class Message < ApplicationRecord
+  include Base64urlBytesValidation
+
+  # XChaCha20-Poly1305: a 24-byte nonce, and a 16-byte tag after the text.
+  NONCE_BYTES = 24
+  TAG_BYTES = 16
+
   belongs_to :user
   has_many :message_recipients, dependent: :destroy
   has_many :recipients, through: :message_recipients
@@ -9,6 +15,10 @@ class Message < ApplicationRecord
   validates :nonce_b64u, presence: true
   validates :aead_algo, presence: true
   validates :payload_version, presence: true, numericality: { only_integer: true, greater_than: 0 }
+  validates :label, length: { maximum: AppConfig.message_label_max_length }, allow_nil: true
+  validate :ciphertext_within_limit
+  validate :nonce_size
+  validate :messages_per_user_within_limit, on: :create
 
   # Validate that message has at least one recipient
   validate :has_at_least_one_recipient, on: :create
@@ -92,7 +102,45 @@ class Message < ApplicationRecord
     }
   end
 
+  def self.max_ciphertext_bytes
+    AppConfig.message_max_bytes + TAG_BYTES
+  end
+
   private
+
+  # The size is checked on the encoded text first, so that a value far over
+  # the limit is refused without being decoded. Unpadded base64url takes
+  # 4 characters for every 3 bytes.
+  def ciphertext_within_limit
+    value = ciphertext_b64u
+    return if value.blank?
+
+    max_bytes = self.class.max_ciphertext_bytes
+    return errors.add(:base, too_long_message) if value.length > (max_bytes * 4.0 / 3).ceil
+
+    decoded_bytes = value.match?(BASE64URL_UNPADDED) && base64url_decoded_bytesize(value)
+    if !decoded_bytes || decoded_bytes <= TAG_BYTES
+      errors.add(:ciphertext_b64u, "must be base64url encoded without padding")
+    elsif decoded_bytes > max_bytes
+      errors.add(:base, too_long_message)
+    end
+  end
+
+  def too_long_message
+    "The message is too long: at most #{AppConfig.message_max_bytes / 1024} KB of text."
+  end
+
+  def nonce_size
+    validate_base64url_bytes(:nonce_b64u, NONCE_BYTES)
+  end
+
+  def messages_per_user_within_limit
+    return unless user
+
+    return if user.messages.count < AppConfig.messages_per_user_max
+
+    errors.add(:base, "An account can hold at most #{AppConfig.messages_per_user_max} messages.")
+  end
 
   def has_at_least_one_recipient
     # Skip validation if we're creating via create_encrypted (recipients added after)

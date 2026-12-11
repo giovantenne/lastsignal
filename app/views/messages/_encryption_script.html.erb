@@ -20,6 +20,14 @@
       return;
     }
 
+    // The server refuses more, after the encryption; say so before it.
+    const maxBytes = <%= AppConfig.message_max_bytes %>;
+    if (new TextEncoder().encode(plaintext).length > maxBytes) {
+      errorEl.textContent = `The message is too long: at most ${maxBytes / 1024} KB of text.`;
+      errorEl.classList.remove('hidden');
+      return;
+    }
+
     if (checkboxes.length === 0) {
       errorEl.textContent = 'Please select at least one recipient.';
       errorEl.classList.remove('hidden');

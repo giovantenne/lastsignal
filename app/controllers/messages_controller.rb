@@ -13,6 +13,7 @@ class MessagesController < ApplicationController
   # GET /messages/new
   def new
     @message = current_user.messages.build
+    @message_limit_reached = current_user.messages.count >= AppConfig.messages_per_user_max
     @available_recipients = current_user.recipients.with_keys
   end
 

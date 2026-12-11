@@ -193,6 +193,19 @@ class Rack::Attack
     end
   end
 
+  # Throttle saving messages by IP. Each save stores a message the browser
+  # encrypted; a person writing does not save more than a few a minute.
+  throttle("messages_write/ip", limit: 20, period: 60) do |req|
+    req.ip if req.routed_path.match?(%r{\A/messages(/[^/]+)?\z}) && (req.post? || req.patch? || req.put?)
+  end
+
+  # Throttle adding and editing recipients, and asking them again, by IP:
+  # each can email an invite or a key update request.
+  throttle("recipients_write/ip", limit: 30, period: 3600) do |req|
+    req.ip if req.routed_path.match?(%r{\A/recipients(/[^/]+(/(resend_invite|request_key_update))?)?\z}) &&
+              (req.post? || req.patch? || req.put?)
+  end
+
   # Throttle emergency stop form by IP
   throttle("emergency_form/ip", limit: 20, period: 60) do |req|
     if req.routed_path == "/emergency" && req.get_or_head?

@@ -3,6 +3,26 @@
 require "rails_helper"
 
 RSpec.describe TrustedContact, type: :model do
+  describe "validations" do
+    it "takes a name of 100 characters at most, and an address of 254" do
+      expect(build(:trusted_contact, name: "n" * 100)).to be_valid
+      expect(build(:trusted_contact, name: "n" * 101)).not_to be_valid
+      expect(build(:trusted_contact, email: "#{'a' * 64}@#{([ 'b' * 63 ] * 3).join('.')}.com")).not_to be_valid
+      expect(build(:trusted_contact, email: "#{'a' * 64}@#{([ 'b' * 63 ] * 2).join('.')}.#{'c' * 57}.com")).to be_valid
+    end
+
+    # Rows saved before the limits: the periodic job saves the contact when it
+    # pings it, and the contact saves it when confirming.
+    it "keeps working with a name or an address saved before the limits" do
+      contact = create(:trusted_contact)
+      contact.update_columns(name: "n" * 300, email: "#{'a' * 64}@#{([ 'b' * 63 ] * 3).join('.')}.com")
+
+      expect(contact.reload).to be_valid
+      expect { contact.generate_token! }.not_to raise_error
+      expect(contact.update(name: "n" * 301)).to be(false)
+    end
+  end
+
   describe ".find_by_token" do
     let(:contact) { create(:trusted_contact) }
 

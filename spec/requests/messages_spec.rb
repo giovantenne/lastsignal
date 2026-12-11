@@ -30,6 +30,15 @@ RSpec.describe "Messages", type: :request do
   end
 
   describe "GET /messages/new" do
+    it "says when the account holds as many messages as it may" do
+      stub_const("AppConfig::MESSAGES_PER_USER_MAX", 1)
+      create(:message, user: user)
+
+      get new_message_path
+
+      expect(response.body).to include("This account holds 1 messages, the most it may.")
+    end
+
     it "renders new message form" do
       get new_message_path
       expect(response).to have_http_status(:ok)
@@ -110,6 +119,17 @@ RSpec.describe "Messages", type: :request do
     end
 
     context "with invalid params" do
+      it "refuses a message over the size limit, and says why" do
+        too_long = Base64.urlsafe_encode64(SecureRandom.random_bytes(AppConfig.message_max_bytes + 17), padding: false)
+
+        expect {
+          post messages_path, params: valid_params.merge(ciphertext_b64u: too_long)
+        }.not_to change(Message, :count)
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body["error"]).to include("The message is too long: at most 64 KB of text.")
+      end
+
       it "returns error for missing ciphertext" do
         post messages_path, params: valid_params.except(:ciphertext_b64u)
 

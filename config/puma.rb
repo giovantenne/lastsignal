@@ -30,6 +30,13 @@ threads threads_count, threads_count
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.
 port ENV.fetch("PORT", 3000)
 
+# No request this app accepts comes near 1 MB: the largest, a message with
+# envelopes for every recipient, stays under 200 KB. Larger bodies are
+# refused with 413: on the declared length, before the body is read, and a
+# chunked one once it passes the limit. Behind Thruster the client may see
+# the connection closed instead, while it is still sending.
+http_content_length_limit 1_048_576
+
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart
 
