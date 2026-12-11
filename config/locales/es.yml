@@ -1,0 +1,305 @@
+# Spanish texts for recipients and trusted contacts. The keys are those of
+# config/locales/en.yml, which explains what they are for; keep the two files
+# with the same keys (spec/i18n/locale_files_spec.rb). The Spanish is that of
+# Spain (es-ES), avoiding calques from English, and the reader is addressed
+# with "tú".
+#
+# Terms: passphrase = contraseña, recipient = destinatario, trusted contact =
+# contacto de confianza, dead man's switch = «protocolo de ausencia»,
+# encrypted = cifrado, link = enlace.
+
+es:
+  # El nombre del idioma, para el selector de idioma del titular.
+  language_name: "Español"
+
+  date:
+    abbr_day_names: [dom, lun, mar, mié, jue, vie, sáb]
+    day_names: [domingo, lunes, martes, miércoles, jueves, viernes, sábado]
+    abbr_month_names: [~, ene, feb, mar, abr, may, jun, jul, ago, sept, oct, nov, dic]
+    month_names: [~, enero, febrero, marzo, abril, mayo, junio, julio, agosto, septiembre, octubre, noviembre, diciembre]
+
+  support:
+    array:
+      words_connector: ", "
+      two_words_connector: " y "
+      last_word_connector: " y "
+
+  time:
+    formats:
+      day: "%-d de %B de %Y"
+      day_and_time: "%-d de %B de %Y a las %H:%M UTC"
+
+  layouts:
+    public:
+      meta_description: "Protocolo de ausencia seguro: entrega mensajes cifrados a tus seres queridos"
+      logo_alt: "Logo de LastSignal"
+      security_notice_title: "Aviso de seguridad"
+      security_notice_body: "LastSignal nunca te pedirá que envíes tu contraseña por correo ni que se la digas a nadie. Tecléala únicamente en este sitio. Verifica siempre que estás en el sitio correcto antes de introducir datos sensibles."
+
+  invites:
+    notices:
+      invalid_link: "Enlace de invitación no válido."
+      already_accepted: "Ya has aceptado esta invitación."
+      expired: "Esta invitación ya ha caducado. Puedes pedirle al remitente que te mande otra."
+      expired_or_used: "Esta invitación ya ha caducado o bien ya ha sido usada."
+      missing_parameters: "Faltan parámetros necesarios."
+      invalid_kdf_params: "Parámetros de derivación de clave no válidos."
+      unsupported_key_version: "Versión de clave no soportada. Por favor, recarga la página y prueba de nuevo."
+      registered: "Se ha registrado tu clave de cifrado."
+    show:
+      title: "Aceptar invitación - LastSignal"
+      heading: "Configura tu clave de cifrado"
+      added_you_html: "%{sender} te ha añadido como destinatario en LastSignal."
+      what_is_title: "¿Qué es LastSignal?"
+      what_is_body: "LastSignal es un servicio de «protocolo de ausencia». Si el remitente deja de confirmar regularmente que se encuentra bien, recibirás automáticamente los mensajes cifrados que ha preparado para ti. Necesitarás tu contraseña para descifrar y leer esos mensajes."
+      passphrase_label: "Crea tu contraseña"
+      passphrase_placeholder: "Introduce una contraseña fuerte (mín. 12 caracteres)"
+      passphrase_help_html: "Usa una combinación de palabras, números y símbolos. Mínimo 12 caracteres. Esta contraseña %{never_sent}."
+      passphrase_never_sent: "nunca se envía a nuestros servidores"
+      confirm_label: "Confirma tu contraseña"
+      confirm_placeholder: "Confirma tu contraseña"
+      hint_label: "Pista de la contraseña (opcional)"
+      hint_placeholder: "Ejemplo: primer viaje juntos + año"
+      hint_help_html: "Esta pista %{not_encrypted} y se almacena en el servidor como texto plano. Puede ser legible para el remitente."
+      hint_not_encrypted: "no se cifra"
+      status_generating: "Generando clave de cifrado..."
+      submit: "Generar clave de cifrado"
+      success_title: "¡Ya lo tienes!"
+      success_body: "Se ha registrado tu clave de cifrado. Cuando se mande algún mensaje, recibirás un correo electrónico con un enlace para descifrarlo usando tu contraseña."
+      warning_title: "¡Importante! Recuerda tu contraseña."
+      warning_only_way_html: "Tu contraseña es %{only_way} de descifrar los mensajes que se te envíen"
+      warning_only_way: "la única forma"
+      warning_cannot_recover: "No hay forma de recuperar o restablecer tu contraseña. Nunca sale de tu navegador web"
+      warning_write_down: "Anótala y guárdala en un lugar seguro: puede que tardes muchos años en necesitarla"
+      warning_if_forgotten: "Si la pierdes o la olvidas, no habrá forma de descifrar los mensajes"
+      script:
+        too_short: "La contraseña debe tener al menos 12 caracteres."
+        mismatch: "Las contraseñas no coinciden."
+        deriving: "Derivando clave de cifrado (puede tardar unos momentos)..."
+        generating_keypair: "Generando par de claves..."
+        registering: "Registrando tu clave..."
+        register_failed: "No se ha podido registrar tu clave"
+        generic_error: "Se ha producido un error. Por favor, vuelve a intentarlo."
+        unsupported_key_version: "Versión de clave no soportada: %{version}"
+        rate_limited: "Límite de solicitudes excedido. Inténtalo más tarde."
+
+  key_updates:
+    notices:
+      link_locked: "Este enlace ya no sirve porque se ha introducido una contraseña equivocada demasiadas veces. Pídele al remitente que te mande otro."
+      link_invalid: "Este enlace ha caducado o ya se ha usado. Pídele al remitente que te mande otro."
+      sender_delivered: "La cuenta del remitente ahora es de solo lectura, por lo que tu clave no puede ser actualizada. Tus mensajes se siguen pudiendo abrir con tu contraseña."
+      unsupported_key_version: "Versión de clave no soportada. Por favor, recarga la página y vuelve a intentarlo."
+      envelope_not_rewrapped: "Todos los mensajes se deben cifrar con la nueva clave. Por favor, recarga la página y vuelve a intentarlo."
+      proof_invalid: "No se ha podido verificar tu clave. Por favor, recarga la página y vuelve a intentarlo."
+      envelopes_changed: "Tus mensajes han cambiado mientras esta página estaba abierta. Por favor, recarga la página y vuelve a introducir tu contraseña."
+      incomplete: "No se ha podido actualizar tu clave. No ha cambiado nada. Por favor, inténtalo de nuevo más tarde."
+      already_up_to_date: "Tu clave ya está actualizada."
+      expired: "Este enlace ha caducado. Pídele uno nuevo al remitente."
+      malformed_parameters: "Faltan parámetros o su formato no es válido."
+      wrong_passphrase_locked: "Esa contraseña no coincide con tu clave, y este enlace no admite más intentos, por lo que ya no funciona. No ha cambiado nada. Pídele a %{sender} que te mande un enlace nuevo."
+      wrong_passphrase:
+        one: "Esta contraseña no coincide con tu clave. Compruébala y vuelve a probar. Este enlace permite otro intento más."
+        other: "Esta contraseña no coincide con tu clave. Compruébala y vuelve a probar: este enlace permite %{count} intentos más."
+      not_saved: "No se pudo actualizar tu clave, y no ha cambiado nada. Por favor, avisa a %{sender}: %{errors}"
+    show:
+      title: "Actualiza tu clave de cifrado - LastSignal"
+      heading: "Actualiza tu clave de cifrado"
+      asked_you_html: "%{sender} te ha pedido que actualices la clave que protege los mensajes que guarda para ti en LastSignal."
+      why_title: "Para qué sirve"
+      why_body: "Cuando aceptaste la invitación, tu navegador generó una clave de cifrado a partir de tu contraseña. LastSignal ahora usa un nuevo tipo de clave, que además resiste los ataques de futuros ordenadores cuánticos. Solo tú puedes generarla, puesto que se deriva de tu contraseña."
+      how_body_html: "Introduce la contraseña que elegiste cuando aceptaste la invitación. Tu navegador la comprobará, generará la nueva clave a partir de ella y cifrará con la nueva clave los mensajes que ya estén guardados para ti. %{stays_same} y nunca se envía fuera de este navegador."
+      how_stays_same: "Tu contraseña sigue siendo la misma"
+      form_title: "Introduce tu contraseña"
+      passphrase_label: "Contraseña"
+      passphrase_placeholder: "La contraseña que elegiste cuando aceptaste la invitación"
+      hint_label: "Tu pista"
+      status_checking: "Comprobando tu contraseña..."
+      submit: "Actualizar mi clave"
+      success_title: "Tu clave está actualizada"
+      success_body: "No hay nada más que hacer y nunca se te volverá a pedir que hagas esto. Si recibes otro correo pidiéndote que actualices tu clave, consúltalo con %{sender} antes de hacerlo. Mantén tu contraseña a salvo. Sigue siendo la que necesitarás para leer los mensajes de %{sender}."
+      safety_title: "Antes de teclear tu contraseña"
+      safety_check_address_html: "Comprueba que la dirección de esta página empieza con %{address}."
+      safety_unexpected: "Si %{sender} no te avisó de que recibirías esta solicitud, o si ya habías actualizado tu clave, pregúntale antes de seguir adelante."
+      safety_never_asks: "LastSignal nunca te pedirá que envíes tu contraseña por correo ni que se la digas a nadie."
+      safety_cannot_remember: "Si no puedes recordar tu contraseña, abandona esta página. No cambiará nada. Avisa a %{sender}, porque la necesitarás para leer sus mensajes."
+      safety_attempts: "Después de %{max} intentos con una contraseña equivocada, este enlace deja de funcionar y %{sender} tendrá que enviarte uno nuevo."
+      script:
+        enter_passphrase: "Por favor, introduce tu contraseña."
+        checking: "Comprobando tu contraseña (puede tardar un momento)..."
+        check_failed: "No se ha podido comprobar tu contraseña. Por favor, vuelve a intentarlo."
+        making_key: "Generando clave nueva..."
+        moving_messages: "Cifrando tus mensajes con la clave nueva..."
+        rewrap_failed: "Uno o más de tus mensajes no se han podido cifrar con la clave nueva, así que no ha cambiado nada. Por favor, avisa a %{sender}."
+        saving: "Guardando tu nueva clave..."
+        confirm_failed: "No se puede confirmar si tu clave se ha actualizado. Por favor, recarga esta página para comprobarlo."
+        generic_error: "Ha habido algún problema. Recarga esta página para comprobar si se ha actualizado tu clave, e inténtalo de nuevo en caso contrario."
+        rate_limited: "Demasiados intentos. Prueba de nuevo más tarde."
+
+  delivery:
+    notices:
+      invalid_link: "Enlace de entrega no válido o revocado."
+    show:
+      title: "Tus mensajes - LastSignal"
+      heading: "Tienes mensajes"
+      from_html: "De: %{sender}"
+      pending_title: "Mensajes disponibles más adelante"
+      pending_intro: "Algunos mensajes tienen una fecha de entrega diferida y estarán disponibles en las fechas que se muestran a continuación:"
+      available_on: "Mensaje disponible a partir del %{date}"
+      none_title: "Aún no hay mensajes disponibles"
+      none_body: "Todos tus mensajes tienen la entrega diferida. Por favor, vuelve a comprobar en las fechas que se muestran más arriba."
+      form_title: "Introduce tu contraseña"
+      form_intro: "Para leer tus mensajes, introduce la contraseña que creaste cuando registraste tu cuenta. Tu contraseña nunca se envía fuera de este navegador."
+      passphrase_label: "Contraseña"
+      passphrase_placeholder: "Introduce tu contraseña"
+      hint_question: "¿Necesitas una pista?"
+      hint_plaintext: "Esta pista se guarda sin cifrar en el servidor."
+      status_decrypting: "Descifrando mensajes..."
+      decrypted: "Mensajes descifrados con éxito"
+      security_title: "Información de seguridad"
+      security_never_sent: "Tu contraseña nunca se envía a nuestro servidor"
+      security_never_ask: "Nunca te pediremos que envíes tu contraseña por correo ni que se la digas a nadie"
+      security_in_browser: "El descifrado se realiza íntegramente en tu navegador"
+      security_same_link: "Puedes volver a acceder a esta página usando el mismo enlace"
+      script:
+        decrypt: "Descifrar mensajes"
+        decrypting: "Descifrando..."
+        show_hint: "Mostrar pista"
+        hide_hint: "Ocultar pista"
+        enter_passphrase: "Por favor, introduce tu contraseña."
+        decrypting_messages: "Descifrando mensajes..."
+        fetching: "Recuperando mensajes cifrados..."
+        fetch_failed: "No se han podido recuperar los mensajes cifrados"
+        deriving: "Derivando clave de cifrado..."
+        decrypting_message: "Descifrando el mensaje %{number}..."
+        message_failed: "Fallo al descifrar. Puede que la contraseña sea incorrecta."
+        none_decrypted: "No se ha podido descifrar ningún mensaje. Por favor, comprueba tu contraseña."
+        generic_error: "No se ha podido descifrar. Por favor, comprueba tu contraseña."
+        untitled: "Mensaje sin título"
+
+  trusted_contacts:
+    notices:
+      invalid_link: "El enlace del contacto de confianza no es válido o ha caducado."
+    show:
+      title: "Confirmación de contacto de confianza - LastSignal"
+      heading: "Confirmar estado"
+      listed_you_html: "%{owner} te ha designado como contacto de confianza. Si sigue con vida pero no puede responder, puedes retrasar la entrega de mensajes por un tiempo."
+      extends_html: "Confirmar aplaza la entrega %{duration}. Esto no te otorga acceso a los mensajes."
+      # En español, singular correcto para 1 día (Rails elige `one` cuando count == 1).
+      duration:
+        one: "%{count} día"
+        other: "%{count} días"
+      submit: "Confirma que está bien"
+    success:
+      title: "Confirmación recibida - LastSignal"
+      heading: "Confirmación recibida"
+      paused_until_html: "Gracias por confirmar. La entrega queda pausada hasta el %{until}."
+      close_page: "Ya puedes cerrar esta página."
+
+  recipient_mailer:
+    footer:
+      privacy_policy: "Política de privacidad"
+      automated: "Este es un mensaje automático de %{app_name}. Por favor, no respondas a este correo."
+    invite:
+      subject: "%{sender} te ha añadido como destinatario en %{app_name}"
+      title: "Te han añadido como destinatario en %{app_name}"
+      heading: "Se te ha añadido como destinatario"
+      added_you_html: "%{sender} te ha añadido como destinatario en %{app_name}."
+      added_you: "%{sender} te ha añadido como destinatario en %{app_name}."
+      what_is_title: "¿Qué es %{app_name}?"
+      what_is_body: "%{app_name} es un servicio de «protocolo de ausencia». Si %{sender} deja de confirmar que está bien, se te enviarán automáticamente los mensajes que ha dejado preparados para ti y que se guardan cifrados."
+      todo_title: "Qué tienes que hacer"
+      todo_body: "Para recibir esos mensajes cifrados, debes configurar tu clave de cifrado. Para esto tienes que elegir una contraseña segura que solo tú conozcas."
+      button: "Configurar clave de cifrado"
+      link_intro: "Configura aquí tu clave de cifrado:"
+      # En español, singular correcto para 1 día (Rails elige `one` cuando count == 1).
+      expires:
+        one: "Este enlace de invitación caduca en %{count} día."
+        other: "Este enlace de invitación caduca en %{count} días."
+      remember_title: "Importante: ¡no pierdas tu contraseña!"
+      remember_body: "Tu contraseña es el único modo de descifrar los mensajes que recibas. Si la olvidas o la pierdes, no hay forma de recuperarla. Anótala y guárdala en un lugar seguro."
+      security_title: "Advertencia de seguridad"
+      security_body_html: "%{app_name} nunca te pedirá que envíes tu contraseña por correo ni que se la digas a nadie. Tecléala únicamente en este sitio, en %{site}: para abrir tus mensajes y, como mucho una vez, para actualizar tu clave de cifrado, y solo si %{sender} te lo pide. Si no esperabas este correo o si no conoces a %{sender}, puedes ignorarlo con tranquilidad."
+      security_body: "%{app_name} nunca te pedirá que envíes tu contraseña por correo ni que se la digas a nadie. Tecléala únicamente en este sitio, en %{site}: para abrir tus mensajes y, como mucho una vez, para actualizar tu clave de cifrado, y solo si %{sender} te lo pide. Si no esperabas este correo o si no conoces a %{sender}, puedes ignorarlo con tranquilidad."
+    key_update_request:
+      subject: "%{sender} te ha pedido que actualices tu clave de cifrado en %{app_name}"
+      title: "Por favor, actualiza tu clave de cifrado en %{app_name}"
+      heading: "Por favor, actualiza tu clave de cifrado"
+      asked_you_html: "%{sender} te solicita que actualices la clave de cifrado con la que se protegen los mensajes que guarda para ti en %{app_name}."
+      asked_you: "%{sender} te solicita que actualices la clave de cifrado con la que se protegen los mensajes que guarda para ti en %{app_name}."
+      why_title: "¿Por qué?"
+      why_body: "Cuando aceptaste la invitación de %{sender}, tu navegador generó una clave de cifrado a partir de tu contraseña. %{app_name} ahora usa un nuevo tipo de clave, que además resiste los ataques de futuros ordenadores cuánticos. Solo tú puedes generarla, puesto que se deriva de tu contraseña."
+      todo_title: "Qué tienes que hacer"
+      todo_body: "Abre el enlace de abajo e introduce la contraseña que elegiste cuando aceptaste la invitación. Tu navegador la comprobará y cifrará con la nueva clave los mensajes guardados para ti. Tu contraseña no cambia y nunca se nos envía."
+      button: "Actualiza tu clave"
+      copy_url: "O copia y pega esta dirección en tu navegador:"
+      link_intro: "Actualiza aquí tu clave:"
+      # En español, singular correcto para 1 día (Rails elige `one` cuando count == 1).
+      expires:
+        one: "Este enlace caduca en %{count} día y funciona una sola vez."
+        other: "Este enlace caduca en %{count} días y funciona una sola vez."
+      security_title: "Advertencia de seguridad"
+      security_body_html: "%{app_name} nunca te pedirá que envíes tu contraseña por correo ni que se la digas a nadie. Tecléala solo en la página que abra este enlace, cuya dirección comienza por %{site}. Si %{sender} no te ha avisado de que recibirías este correo, pregúntale antes de seguir. Este paso solo se da una vez: si ya has actualizado tu clave y recibes un correo como este, no pulses el enlace sin preguntar antes a %{sender}."
+      security_body: "%{app_name} nunca te pedirá que envíes tu contraseña por correo ni que se la digas a nadie. Tecléala solo en la página que abra este enlace, cuya dirección comienza por %{site}. Si %{sender} no te ha avisado de que recibirías este correo, pregúntale antes de seguir. Este paso solo se da una vez: si ya has actualizado tu clave y recibes un correo como este, no pulses el enlace sin preguntar antes a %{sender}."
+      forgotten: "Si no recuerdas tu contraseña, no cambia nada si ignoras este correo, pero, por favor, avisa a %{sender}: necesitarás la contraseña para leer tus mensajes."
+    delivery:
+      subject:
+        one: "Tienes %{count} mensaje pendiente en %{app_name}"
+        other: "Tienes %{count} mensajes pendientes en %{app_name}"
+      title: "Tienes mensajes pendientes en %{app_name}"
+      heading:
+        one: "Tienes %{count} mensaje pendiente"
+        other: "Tienes %{count} mensajes pendientes"
+      prepared_html:
+        one: "%{sender} preparó un mensaje cifrado para ti en %{app_name}."
+        other: "%{sender} preparó mensajes cifrados para ti en %{app_name}."
+      prepared:
+        one: "%{sender} preparó un mensaje cifrado para ti en %{app_name}."
+        other: "%{sender} preparó mensajes cifrados para ti en %{app_name}."
+      available_and_later: "%{available_now} y %{later}."
+      available_now:
+        one: "%{count} mensaje está disponible ahora"
+        other: "%{count} mensajes están disponibles ahora"
+      later:
+        one: "%{count} estará disponible más adelante"
+        other: "%{count} estarán disponibles más adelante"
+      all_available:
+        one: "Este mensaje ya está disponible."
+        other: "Estos mensajes ya están disponibles."
+      all_delayed:
+        one: "Este mensaje tiene una entrega diferida y quedará disponible más adelante."
+        other: "Estos mensajes tienen una entrega diferida y quedarán disponibles más adelante."
+      button_read:
+        one: "Lee tu mensaje"
+        other: "Lee tus mensajes"
+      button_details: "Ver detalles"
+      link_read:
+        one: "Lee aquí tu mensaje:"
+        other: "Lee aquí tus mensajes:"
+      link_details: "Ver aquí los detalles:"
+      delayed_title: "Mensajes con entrega diferida"
+      delayed_intro:
+        one: "El siguiente mensaje estará disponible en la fecha que se muestra:"
+        other: "Los siguientes mensajes estarán disponibles en las fechas que se muestran:"
+      untitled: "Mensaje sin título"
+      passphrase_title: "Necesitarás tu contraseña"
+      passphrase_body:
+        one: "Para descifrar y leer este mensaje, necesitarás introducir la contraseña que creaste cuando diste de alta tu cuenta. Si has olvidado tu contraseña, no hay forma de recuperar este mensaje."
+        other: "Para descifrar y leer estos mensajes, necesitarás introducir la contraseña que creaste cuando diste de alta tu cuenta. Si has olvidado tu contraseña, no hay forma de recuperar estos mensajes."
+      link_stays_active:
+        one: "Este enlace permanecerá activo para que puedas acceder a tu mensaje en cualquier momento."
+        other: "Este enlace permanecerá activo para que puedas acceder a tus mensajes en cualquier momento."
+
+  trusted_contact_mailer:
+    ping:
+      subject: "Confirma que %{owner} está bien"
+      title: "Confirmar estado"
+      heading: "Confirma que %{owner} está bien"
+      listed_you_html: "%{owner} te ha designado como contacto de confianza en %{app_name}."
+      listed_you: "%{owner} te ha designado como contacto de confianza en %{app_name}."
+      missed_checkin: "No ha confirmado a tiempo que está bien y te ha pedido que confirmes que sigue con vida, aunque temporalmente no esté localizable."
+      what_it_does: "Al pulsar el botón de abajo, se pausará el envío de mensajes por un período de tiempo establecido. No puedes leer dichos mensajes ni acceder a la cuenta."
+      what_it_does_text: "Esto retrasa el envío de mensajes por un período de tiempo establecido. No puedes leer dichos mensajes ni acceder a la cuenta."
+      button: "Confirma que está bien"
+      link_intro: "Confirma aquí:"
+      ignore: "Si no puedes confirmarlo, puedes ignorar este correo."
+      sent_by: "Correo enviado por %{app_name}."
