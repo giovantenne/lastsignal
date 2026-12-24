@@ -58,9 +58,11 @@ Set `LOG_REQUESTS=true` in the container environment if you want the built-in pr
 With the prebuilt image, pull the new tag and recreate the container:
 
 ```bash
-docker compose -f docker-compose.prod.yaml pull
-docker compose -f docker-compose.prod.yaml up -d
+docker compose -f docker-compose.prod.yaml --env-file .env.production pull
+docker compose -f docker-compose.prod.yaml --env-file .env.production up -d
 ```
+
+Keep `--env-file .env.production` on every `up`: without it the container is recreated with empty settings.
 
 If you build from source instead:
 

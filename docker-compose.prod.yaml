@@ -9,7 +9,8 @@ services:
     # `docker compose up -d --build` builds locally from this checkout.
     # Set LASTSIGNAL_IMAGE_TAG (in .env.production or the shell) to run another
     # tag, e.g. `edge` for the current master build.
-    # Update a running stack with: docker compose pull && docker compose up -d
+    # Update a running stack with the usage command above, `pull` first and then
+    # `up -d`, both with --env-file: without it the settings are empty.
     image: ghcr.io/giovantenne/lastsignal:${LASTSIGNAL_IMAGE_TAG:-latest}
     build: .
     ports:
