@@ -317,6 +317,8 @@ RSpec.describe "Accounts", type: :request do
     end
 
     it "rate limits repeated attempts" do
+      # The counters start again at each new period of the clock
+      freeze_time
       original_store = Rack::Attack.cache.store
       Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
 
