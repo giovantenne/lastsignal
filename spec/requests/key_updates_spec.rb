@@ -1134,6 +1134,8 @@ RSpec.describe "Key updates", type: :request do
     end
 
     it "is rate limited by IP" do
+      # The counters start again at each new period of the clock
+      freeze_time
       original_store = Rack::Attack.cache.store
       Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
 

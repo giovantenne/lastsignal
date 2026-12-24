@@ -49,6 +49,8 @@ RSpec.describe "External check-ins", type: :request do
     end
 
     it "rate limits repeated requests" do
+      # The counters start again at each new period of the clock
+      freeze_time
       original_store = Rack::Attack.cache.store
       Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
 
@@ -68,6 +70,8 @@ RSpec.describe "External check-ins", type: :request do
     end
 
     it "rate limits by token fingerprint across different IPs" do
+      # The counters start again at each new period of the clock
+      freeze_time
       original_store = Rack::Attack.cache.store
       Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new
 
