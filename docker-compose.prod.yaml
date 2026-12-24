@@ -22,6 +22,7 @@ services:
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
       APP_BASE_URL: ${APP_BASE_URL}
       APP_HOST: ${APP_HOST:-}  # optional hostname override, see .env.production.example
+      PRIVACY_POLICY_URL: ${PRIVACY_POLICY_URL:-}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
       SMTP_USER: ${SMTP_USER}
