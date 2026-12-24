@@ -41,9 +41,6 @@ gem "dotenv-rails", groups: [ :development, :test ]
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
-# Deploy this application anywhere as a Docker container [https://kamal-deploy.org]
-gem "kamal", require: false
-
 # Add HTTP asset caching/compression and X-Sendfile acceleration to Puma [https://github.com/basecamp/thruster/]
 gem "thruster", require: false
 
@@ -80,4 +77,8 @@ group :development do
 
   # Preview emails in browser instead of sending
   gem "letter_opener"
+
+  # Deploy this application anywhere as a Docker container [https://kamal-deploy.org]
+  # Runs on the machine that deploys, so it stays out of the production image
+  gem "kamal", require: false
 end
