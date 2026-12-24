@@ -1,33 +1,39 @@
-# Textes destinés aux personnes auxquelles le titulaire du compte envoie des éléments :
-# les destinataires (invitation, mise à jour de clé et livraison, pages et e-mails)
-# ainsi que le contact de confiance (e-mail de confirmation et page associée).
-# Chacun lit ces textes dans la langue qu'il a choisie
-# (Recipient#locale, TrustedContact#locale).
-# Les pages et e-mails du titulaire du compte sont en anglais et ne sont pas encore traduits.
-
-# Chaque clé présente ici doit également exister dans les autres fichiers de langue :
-# voir spec/i18n/locale_files_spec.rb. Les pages affichent les textes de leurs scripts
-# à partir des clés `script`.
-
-# Attention : YAML interprète les chaînes suivantes, sans tenir compte de la casse,
-# comme des booléens : `true`, `false`, `on`, `off`, `yes`, `no`.
-# Ces chaînes doivent donc être entourées de guillemets pour être interprétées comme du texte.
+# French texts for recipients and trusted contacts. The keys are those of
+# config/locales/en.yml, which explains what they are for; keep the two files
+# with the same keys (spec/i18n/locale_files_spec.rb).
+#
+# Terms: passphrase = phrase secrète, recipient = destinataire, trusted
+# contact = contact de confiance, encrypted = chiffré, link = lien. The reader
+# is addressed with "vous": the emails may be about a death and come from a
+# service they may not know.
 
 fr:
   # Nom de la langue affiché dans le sélecteur de langue du titulaire du compte.
   language_name: "Français"
 
+  date:
+    abbr_day_names: [dim., lun., mar., mer., jeu., ven., sam.]
+    day_names: [dimanche, lundi, mardi, mercredi, jeudi, vendredi, samedi]
+    abbr_month_names: [~, janv., févr., mars, avr., mai, juin, juil., août, sept., oct., nov., déc.]
+    month_names: [~, janvier, février, mars, avril, mai, juin, juillet, août, septembre, octobre, novembre, décembre]
+
+  support:
+    array:
+      words_connector: ", "
+      two_words_connector: " et "
+      last_word_connector: " et "
+
   time:
     formats:
-      day: "%d %B %Y"
-      day_and_time: "%d %B %Y à %H:%M UTC"
+      day: "%-d %B %Y"
+      day_and_time: "%-d %B %Y à %H:%M UTC"
 
   layouts:
     public:
-      meta_description: "Dispositif de sécurité à déclenchement automatique - Transmettez des messages chiffrés à vos proches"
+      meta_description: "Transmettez en toute sécurité des messages chiffrés à vos proches s'il vous arrive quelque chose"
       logo_alt: "Logo LastSignal"
-      security_notice_title: "Notification LastSignal"
-      security_notice_body: "LastSignal ne vous demandera jamais de communiquer votre phrase secrète par e-mail ou à qui que ce soit. Vous devez uniquement la saisir sur ce site. Vérifiez toujours que vous êtes sur le bon site avant de saisir des informations sensibles."
+      security_notice_title: "Avertissement de sécurité"
+      security_notice_body: "LastSignal ne vous demandera jamais de communiquer votre phrase secrète par e-mail ou à qui que ce soit. Ne la saisissez que sur ce site. Vérifiez toujours que vous êtes sur le bon site avant de saisir des informations sensibles."
 
   invites:
     notices:
@@ -42,9 +48,9 @@ fr:
     show:
       title: "Accepter l'invitation - LastSignal"
       heading: "Configurer votre clé de chiffrement"
-      added_you_html: "%{sender} vous a ajouté en tant que destinataire sur LastSignal."
+      added_you_html: "%{sender} vous a ajouté comme destinataire sur LastSignal."
       what_is_title: "Qu'est-ce que LastSignal ?"
-      what_is_body: "LastSignal est un service de type « dead man's switch » (dispositif à déclenchement automatique). Si l'expéditeur cesse de confirmer régulièrement qu'il est toujours actif, les messages chiffrés qu'il a préparés vous seront automatiquement transmis. Vous aurez besoin de votre phrase secrète pour déchiffrer et lire ces messages."
+      what_is_body: "LastSignal est un service de type « dead man's switch » (dispositif à déclenchement automatique). Si l'expéditeur cesse de confirmer régulièrement à LastSignal que tout va bien, les messages chiffrés qu'il a préparés vous seront automatiquement transmis. Vous aurez besoin de votre phrase secrète pour déchiffrer et lire ces messages."
       passphrase_label: "Créer votre phrase secrète"
       passphrase_placeholder: "Saisissez une phrase secrète robuste (12 caractères minimum)"
       passphrase_help_html: "Utilisez un mélange de mots, de chiffres et de symboles. 12 caractères minimum. Cette phrase secrète n'est %{never_sent}."
@@ -60,11 +66,11 @@ fr:
       success_title: "Tout est prêt !"
       success_body: "Votre clé de chiffrement a été enregistrée. Lorsque des messages vous seront transmis, vous recevrez un e-mail contenant un lien pour les déchiffrer à l'aide de votre phrase secrète."
       warning_title: "Important : mémorisez votre phrase secrète !"
-      warning_only_way_html: "Votre phrase secrète est le %{only_way} de déchiffrer les messages qui vous sont destinés"
+      warning_only_way_html: "Votre phrase secrète est le %{only_way} de déchiffrer les messages qui vous sont destinés."
       warning_only_way: "seul moyen"
       warning_cannot_recover: "Nous ne pouvons ni récupérer ni réinitialiser votre phrase secrète : elle ne quitte jamais votre navigateur."
       warning_write_down: "Notez-la et conservez-la dans un endroit sûr."
-      warning_if_forgotten: "Si vous l'oubliez, vous ne pourrez plus lire les messages."
+      warning_if_forgotten: "Si vous l'oubliez, vous ne pourrez lire aucun message."
       script:
         too_short: "La phrase secrète doit comporter au moins 12 caractères."
         mismatch: "Les phrases secrètes ne correspondent pas."
@@ -74,7 +80,7 @@ fr:
         register_failed: "Échec de l'enregistrement de la clé."
         generic_error: "Une erreur s'est produite. Veuillez réessayer."
         unsupported_key_version: "Version de clé non prise en charge : %{version}"
-        rate_limited: "Limite de tentatives atteinte. Veuillez réessayer plus tard."
+        rate_limited: "Trop de requêtes en peu de temps. Veuillez réessayer plus tard."
 
   key_updates:
     notices:
@@ -89,7 +95,7 @@ fr:
       already_up_to_date: "Votre clé est déjà à jour."
       expired: "Ce lien a expiré. Demandez-en un nouveau à l'expéditeur."
       malformed_parameters: "Paramètres manquants ou mal formatés."
-      wrong_passphrase_locked: "Cette phrase secrète ne correspond pas à votre clé et ce lien n'autorise plus aucun nouvel essai. Aucune modification n'a été effectuée. Demandez à %{sender} de vous envoyer un nouveau lien."
+      wrong_passphrase_locked: "Cette phrase secrète ne correspond pas à votre clé et ce lien n'autorise plus aucun essai : il ne fonctionne donc plus. Aucune modification n'a été effectuée. Demandez à %{sender} de vous envoyer un nouveau lien."
       wrong_passphrase:
         one: "Cette phrase secrète ne correspond pas à votre clé. Vérifiez-la et réessayez : il vous reste une tentative avec ce lien."
         other: "Cette phrase secrète ne correspond pas à votre clé. Vérifiez-la et réessayez : il vous reste %{count} tentatives avec ce lien."
@@ -97,9 +103,9 @@ fr:
     show:
       title: "Mettre à jour votre clé de chiffrement - LastSignal"
       heading: "Mettre à jour votre clé de chiffrement"
-      asked_you_html: "%{sender} vous demande de mettre à jour la clé qui protège les messages qu'il vous laisse sur LastSignal."
+      asked_you_html: "%{sender} vous demande de mettre à jour la clé qui protège les messages laissés à votre intention sur LastSignal."
       why_title: "À quoi sert cette opération ?"
-      why_body: "Lorsque vous avez accepté l'invitation, votre navigateur a créé une clé de chiffrement à partir de votre phrase secrète. LastSignal utilise désormais un nouveau type de clé, qui résiste également aux attaques de futurs ordinateurs quantiques. Vous seul pouvez la créer, puisqu'elle est dérivée de votre phrase secrète."
+      why_body: "Lorsque vous avez accepté l'invitation, votre navigateur a créé une clé de chiffrement à partir de votre phrase secrète. LastSignal utilise désormais un nouveau type de clé, qui résiste également aux attaques de futurs ordinateurs quantiques. Personne d'autre que vous ne peut la créer, puisqu'elle est dérivée de votre phrase secrète."
       how_body_html: "Saisissez la phrase secrète choisie lors de l'acceptation de l'invitation. Votre navigateur la vérifie, crée la nouvelle clé à partir de celle-ci et transfère vers cette nouvelle clé les messages qui vous attendent déjà. %{stays_same} et ne quitte jamais ce navigateur."
       how_stays_same: "Votre phrase secrète reste inchangée"
       form_title: "Saisissez votre phrase secrète"
@@ -109,12 +115,12 @@ fr:
       status_checking: "Vérification de votre phrase secrète..."
       submit: "Mettre à jour ma clé"
       success_title: "Votre clé est à jour"
-      success_body: "Vous n'avez rien d'autre à faire et cette opération ne vous sera plus demandée : si vous recevez un autre e-mail vous demandant de mettre à jour votre clé, vérifiez auprès de %{sender} avant de suivre ses instructions. Conservez votre phrase secrète en lieu sûr : vous en aurez toujours besoin pour lire les messages de %{sender}."
+      success_body: "Vous n'avez rien d'autre à faire et cette opération ne vous sera plus demandée : si un autre e-mail vous demande de mettre à jour votre clé, vérifiez auprès de %{sender} avant d'y donner suite. Conservez votre phrase secrète en lieu sûr : c'est toujours celle dont vous aurez besoin pour lire les messages de %{sender}."
       safety_title: "Avant de saisir votre phrase secrète"
       safety_check_address_html: "Vérifiez que l'adresse de cette page commence par %{address}."
-      safety_unexpected: "Si %{sender} ne vous a pas prévenu de cette demande, ou si vous avez déjà mis à jour votre clé, contactez-le avant de continuer."
+      safety_unexpected: "Si %{sender} ne vous a pas annoncé cette demande, ou si vous avez déjà mis à jour votre clé, demandez confirmation à %{sender} avant de continuer."
       safety_never_asks: "LastSignal ne vous demandera jamais de communiquer votre phrase secrète par e-mail ou à qui que ce soit."
-      safety_cannot_remember: "Si vous ne vous souvenez plus de votre phrase secrète, quittez cette page : rien ne sera modifié. Prévenez %{sender}, car vous en aurez besoin pour lire ses messages."
+      safety_cannot_remember: "Si vous ne vous souvenez plus de votre phrase secrète, quittez cette page : rien ne sera modifié. Prévenez %{sender}, car cette phrase secrète est nécessaire pour lire ses messages."
       safety_attempts: "Après %{max} saisies incorrectes, ce lien cessera de fonctionner et %{sender} devra vous en envoyer un nouveau."
       script:
         enter_passphrase: "Veuillez saisir votre phrase secrète."
@@ -126,7 +132,7 @@ fr:
         saving: "Enregistrement de votre nouvelle clé..."
         confirm_failed: "Nous n'avons pas pu confirmer la mise à jour de votre clé. Rechargez cette page pour vérifier."
         generic_error: "Une erreur s'est produite. Rechargez cette page pour vérifier si votre clé a été mise à jour et réessayez si ce n'est pas le cas."
-        rate_limited: "Limite de tentatives atteinte. Veuillez réessayer plus tard."
+        rate_limited: "Trop de requêtes en peu de temps. Veuillez réessayer plus tard."
 
   delivery:
     notices:
@@ -137,7 +143,7 @@ fr:
       from_html: "De la part de : %{sender}"
       pending_title: "Messages disponibles ultérieurement"
       pending_intro: "Certains messages ont une livraison différée et seront disponibles aux dates indiquées ci-dessous :"
-      available_on: "Message disponible le %{date}"
+      available_on: "Message disponible à partir du %{date}"
       none_title: "Aucun message disponible pour le moment"
       none_body: "Tous vos messages ont une livraison différée. Veuillez revenir aux dates indiquées ci-dessus."
       form_title: "Saisissez votre phrase secrète"
@@ -176,10 +182,9 @@ fr:
       title: "Confirmation du contact de confiance - LastSignal"
       heading: "Confirmer la situation"
       listed_you_html: "%{owner} vous a désigné comme contact de confiance. Si cette personne est en vie mais dans l'incapacité de répondre, vous pouvez suspendre la livraison des messages pendant une courte période."
-      extends_html: "Votre confirmation reportera la livraison de %{duration}. Elle ne vous donnera pas accès aux messages."
-      # « jours » est également utilisé pour une seule journée, comme sur la page d'origine.
+      extends_html: "Votre confirmation reportera de %{duration} la livraison des messages. Elle ne vous donnera accès à aucun message."
       duration:
-        one: "%{count} jours"
+        one: "%{count} jour"
         other: "%{count} jours"
       submit: "Confirmer que tout va bien"
     success:
@@ -199,40 +204,38 @@ fr:
       added_you_html: "%{sender} vous a ajouté comme destinataire sur %{app_name}."
       added_you: "%{sender} vous a ajouté comme destinataire sur %{app_name}."
       what_is_title: "Qu'est-ce que %{app_name} ?"
-      what_is_body: "%{app_name} est un service de type « dead man's switch » (dispositif à déclenchement automatique). Si %{sender} cesse de confirmer qu'il est toujours actif, les messages chiffrés qu'il a préparés pour vous vous seront automatiquement transmis."
+      what_is_body: "%{app_name} est un service de type « dead man's switch » (dispositif à déclenchement automatique). Si %{sender} cesse de confirmer régulièrement à %{app_name} que tout va bien, les messages chiffrés préparés à votre intention vous seront automatiquement transmis."
       todo_title: "Ce que vous devez faire"
-      todo_body: "Pour recevoir des messages chiffrés, vous devez configurer votre clé de chiffrement. Pour cela, vous devez créer une phrase secrète robuste que vous seul connaîtrez."
+      todo_body: "Pour recevoir des messages chiffrés, vous devez configurer votre clé de chiffrement. Pour cela, vous devez créer une phrase secrète robuste que personne d'autre que vous ne connaîtra."
       button: "Configurer votre clé de chiffrement"
       link_intro: "Configurez votre clé de chiffrement ici :"
-      # « jours » est également utilisé pour une seule journée, comme dans l'e-mail d'origine.
       expires:
-        one: "Ce lien d'invitation expire dans %{count} jours."
+        one: "Ce lien d'invitation expire dans %{count} jour."
         other: "Ce lien d'invitation expire dans %{count} jours."
       remember_title: "Important : mémorisez votre phrase secrète !"
       remember_body: "Votre phrase secrète est le seul moyen de déchiffrer les messages qui vous sont destinés. Nous ne pouvons pas la récupérer si vous l'oubliez. Notez-la et conservez-la dans un endroit sûr."
       security_title: "Avertissement de sécurité"
-      security_body_html: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète à qui que ce soit, par e-mail ou par tout autre moyen. Vous ne devez la saisir que sur ce site, à l'adresse %{site} : pour ouvrir vos messages et, au maximum une fois, pour mettre à jour votre clé de chiffrement si %{sender} vous le demande. Si vous n'attendiez pas cet e-mail ou si vous ne connaissez pas %{sender}, vous pouvez l'ignorer sans risque."
-      security_body: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète à qui que ce soit, par e-mail ou par tout autre moyen. Vous ne devez la saisir que sur ce site, à l'adresse %{site} : pour ouvrir vos messages et, au maximum une fois, pour mettre à jour votre clé de chiffrement si %{sender} vous le demande. Si vous n'attendiez pas cet e-mail ou si vous ne connaissez pas %{sender}, vous pouvez l'ignorer sans risque."
+      security_body_html: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète à qui que ce soit, par e-mail ou par tout autre moyen. Vous ne devez la saisir que sur ce site, à l'adresse %{site} : pour ouvrir vos messages et, au maximum une fois, pour mettre à jour votre clé de chiffrement si %{sender} vous le demande. Si vous n'attendiez pas cet e-mail ou si vous ne connaissez pas %{sender}, vous pouvez ignorer ce message sans risque."
+      security_body: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète à qui que ce soit, par e-mail ou par tout autre moyen. Vous ne devez la saisir que sur ce site, à l'adresse %{site} : pour ouvrir vos messages et, au maximum une fois, pour mettre à jour votre clé de chiffrement si %{sender} vous le demande. Si vous n'attendiez pas cet e-mail ou si vous ne connaissez pas %{sender}, vous pouvez ignorer ce message sans risque."
     key_update_request:
       subject: "%{sender} vous demande de mettre à jour votre clé de chiffrement sur %{app_name}"
       title: "Veuillez mettre à jour votre clé de chiffrement sur %{app_name}"
       heading: "Veuillez mettre à jour votre clé de chiffrement"
-      asked_you_html: "%{sender} vous demande de mettre à jour la clé de chiffrement qui protège les messages qu'il vous laisse sur %{app_name}."
-      asked_you: "%{sender} vous demande de mettre à jour la clé de chiffrement qui protège les messages qu'il vous laisse sur %{app_name}."
+      asked_you_html: "%{sender} vous demande de mettre à jour la clé de chiffrement qui protège les messages laissés à votre intention sur %{app_name}."
+      asked_you: "%{sender} vous demande de mettre à jour la clé de chiffrement qui protège les messages laissés à votre intention sur %{app_name}."
       why_title: "Pourquoi ?"
-      why_body: "Lorsque vous avez accepté l'invitation de %{sender}, votre navigateur a créé une clé de chiffrement à partir de votre phrase secrète. %{app_name} utilise désormais un nouveau type de clé, qui résiste également aux attaques de futurs ordinateurs quantiques. Vous seul pouvez la créer, puisqu'elle est dérivée de votre phrase secrète."
+      why_body: "Lorsque vous avez accepté l'invitation de %{sender}, votre navigateur a créé une clé de chiffrement à partir de votre phrase secrète. %{app_name} utilise désormais un nouveau type de clé, qui résiste également aux attaques de futurs ordinateurs quantiques. Personne d'autre que vous ne peut la créer, puisqu'elle est dérivée de votre phrase secrète."
       todo_title: "Ce que vous devez faire"
       todo_body: "Ouvrez le lien ci-dessous et saisissez la phrase secrète choisie lors de l'acceptation de l'invitation. Votre navigateur la vérifie et transfère vers la nouvelle clé les messages en attente. Votre phrase secrète reste inchangée et ne nous est jamais envoyée."
       button: "Mettre à jour votre clé"
       copy_url: "Ou copiez et collez cette URL dans votre navigateur :"
       link_intro: "Mettez à jour votre clé ici :"
-      # « jours » est également utilisé pour une seule journée, comme dans l'e-mail d'origine.
       expires:
-        one: "Ce lien expire dans %{count} jours et ne peut être utilisé qu'une seule fois."
+        one: "Ce lien expire dans %{count} jour et ne peut être utilisé qu'une seule fois."
         other: "Ce lien expire dans %{count} jours et ne peut être utilisé qu'une seule fois."
       security_title: "Avertissement de sécurité"
-      security_body_html: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète par e-mail ou à qui que ce soit. Saisissez-la uniquement sur la page ouverte par ce lien, dont l'adresse commence par %{site}. Si %{sender} ne vous a pas prévenu de cet e-mail, vérifiez auprès de lui avant de continuer. Cette opération ne se fait qu'une seule fois : si vous avez déjà mis à jour votre clé et recevez un e-mail similaire, ne suivez pas ses instructions sans lui avoir demandé confirmation."
-      security_body: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète par e-mail ou à qui que ce soit. Saisissez-la uniquement sur la page ouverte par ce lien, dont l'adresse commence par %{site}. Si %{sender} ne vous a pas prévenu de cet e-mail, vérifiez auprès de lui avant de continuer. Cette opération ne se fait qu'une seule fois : si vous avez déjà mis à jour votre clé et recevez un e-mail similaire, ne suivez pas ses instructions sans lui avoir demandé confirmation."
+      security_body_html: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète par e-mail ou à qui que ce soit. Saisissez-la uniquement sur la page ouverte par ce lien, dont l'adresse commence par %{site}. Si %{sender} ne vous a pas annoncé cet e-mail, demandez confirmation à %{sender} avant de continuer. Cette opération ne se fait qu'une seule fois : si vous avez déjà mis à jour votre clé et recevez un e-mail comme celui-ci, n'y donnez pas suite avant d'avoir demandé confirmation à %{sender}."
+      security_body: "%{app_name} ne vous demandera jamais de communiquer votre phrase secrète par e-mail ou à qui que ce soit. Saisissez-la uniquement sur la page ouverte par ce lien, dont l'adresse commence par %{site}. Si %{sender} ne vous a pas annoncé cet e-mail, demandez confirmation à %{sender} avant de continuer. Cette opération ne se fait qu'une seule fois : si vous avez déjà mis à jour votre clé et recevez un e-mail comme celui-ci, n'y donnez pas suite avant d'avoir demandé confirmation à %{sender}."
       forgotten: "Si vous ne vous souvenez plus de votre phrase secrète, ignorer cet e-mail ne changera rien. Veuillez toutefois en informer %{sender} : vous avez besoin de cette phrase secrète pour lire ses messages."
     delivery:
       subject:
@@ -287,12 +290,12 @@ fr:
       subject: "Confirmez que %{owner} va bien"
       title: "Confirmer la situation"
       heading: "Confirmez que %{owner} va bien"
-      listed_you_html: "Vous êtes désigné comme contact de confiance de %{owner} sur %{app_name}."
-      listed_you: "Vous êtes désigné comme contact de confiance de %{owner} sur %{app_name}."
-      missed_checkin: "Cette personne n'a pas effectué une confirmation de présence attendue et vous a demandé de confirmer qu'elle est en vie, mais temporairement injoignable."
+      listed_you_html: "%{owner} vous a désigné comme contact de confiance sur %{app_name}."
+      listed_you: "%{owner} vous a désigné comme contact de confiance sur %{app_name}."
+      missed_checkin: "Cette personne n'a pas confirmé dans les délais prévus que tout allait bien et vous a demandé de confirmer qu'elle est en vie, mais temporairement injoignable."
       what_it_does: "En cliquant sur le bouton ci-dessous, vous suspendrez la livraison des messages pendant une durée déterminée. Vous ne pourrez ni lire les messages ni accéder au compte."
       what_it_does_text: "Cette action suspend la livraison des messages pendant une durée déterminée. Vous ne pouvez ni lire les messages ni accéder au compte."
       button: "Confirmer que tout va bien"
       link_intro: "Confirmez ici :"
-      ignore: "Si vous ne pouvez pas confirmer que tout va bien, vous pouvez ignorer cet e-mail."
+      ignore: "Si vous ne pouvez pas le confirmer, vous pouvez ignorer cet e-mail."
       sent_by: "Ce message a été envoyé par %{app_name}."

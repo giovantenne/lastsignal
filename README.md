@@ -135,7 +135,7 @@ Timing, rate-limit, and crypto defaults live in `config/initializers/app_config.
 
 ## 🌍 Languages
 
-Recipients and trusted contacts read their emails and pages in English, Italian, German or Spanish: the owner chooses the language for each of them. The owner's own pages and emails are in English. New languages are welcome: [Translations](docs/translations.md) explains how to add one.
+Recipients and trusted contacts read their emails and pages in English, Italian, German, Spanish or French: the owner chooses the language for each of them. The owner's own pages and emails are in English. New languages are welcome: [Translations](docs/translations.md) explains how to add one.
 
 ## 🤝 Contributing
 
