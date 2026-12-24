@@ -79,6 +79,9 @@ env:
 <% unless ENV["APP_HOST"].to_s.empty? %>
     APP_HOST: "<%= ENV["APP_HOST"] %>"
 <% end %>
+<% unless ENV["PRIVACY_POLICY_URL"].to_s.empty? %>
+    PRIVACY_POLICY_URL: "<%= ENV["PRIVACY_POLICY_URL"] %>"
+<% end %>
     ALLOWED_EMAILS: "<%= ENV.fetch("ALLOWED_EMAILS", "") %>"
     PROCESS_CHECKINS_INTERVAL_MINUTES: "<%= ENV.fetch("PROCESS_CHECKINS_INTERVAL_MINUTES", "60") %>"
 
