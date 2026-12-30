@@ -129,6 +129,7 @@ RSpec.describe "Rate limiting", type: :request do
   describe "submissions" do
     {
       "a magic link request" => [ AppConfig.rate_limit_magic_link_per_ip, :post, "/auth/magic_link" ],
+      "a sign-in" => [ 10, :post, "/auth/verify/%s" ],
       "a check-in" => [ 20, :post, "/checkin/confirm/%s" ],
       "an invite acceptance" => [ 10, :post, "/invites/%s" ],
       "a key update" => [ 10, :post, "/key_update/%s" ],

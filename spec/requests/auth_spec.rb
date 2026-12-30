@@ -167,23 +167,92 @@ RSpec.describe "Auth", type: :request do
   end
 
   describe "GET /auth/verify/:token" do
+    let(:user) { create(:user, :in_cooldown) }
+    let(:raw_token) { SecureRandom.urlsafe_base64(32) }
+    let!(:token) { create(:magic_link_token, user: user, raw_token: raw_token) }
+
+    # What a mail scanner does with the link.
+    %i[get head].each do |verb|
+      it "changes nothing on #{verb.upcase}: no sign-in, no check-in, no recovery code, no audit entry" do
+        expect {
+          public_send(verb, verify_magic_link_path(token: raw_token))
+        }.not_to change { [ user.reload.attributes, token.reload.attributes, AuditLog.count ] }
+
+        expect(response).to have_http_status(:ok)
+        expect(session[:user_id]).to be_nil
+      end
+    end
+
+    it "asks to sign in, naming the account" do
+      get verify_magic_link_path(token: raw_token)
+
+      form = response.parsed_body.at_css("form[action='#{complete_magic_link_path(token: raw_token)}']")
+      expect(form["method"]).to eq("post")
+      expect(response.body).to include(user.email)
+      expect(response.body).not_to include("Save Your Emergency Recovery Code")
+      expect(response.headers["Cache-Control"]).to include("no-store")
+    end
+
+    it "says what signing in does to the check-ins, which depends on the account" do
+      get verify_magic_link_path(token: raw_token)
+      expect(response.body).to include("counts as a check-in")
+      expect(response.body).not_to include("resumes")
+
+      user.update!(state: :paused)
+      get verify_magic_link_path(token: raw_token)
+      expect(response.body).to include("resumes your paused check-ins")
+
+      user.update!(state: :delivered, delivered_at: Time.current)
+      get verify_magic_link_path(token: raw_token)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include("check-in")
+    end
+
+    it "leaves the link good for the owner after a scanner opened it" do
+      3.times { get verify_magic_link_path(token: raw_token) }
+      post complete_magic_link_path(token: raw_token)
+
+      expect(session[:user_id]).to eq(user.id)
+      expect(user.reload).to be_active
+    end
+
+    it "redirects to login when the link is invalid, expired or used" do
+      expired = SecureRandom.urlsafe_base64(32)
+      used = SecureRandom.urlsafe_base64(32)
+      create(:magic_link_token, :expired, user: user, raw_token: expired)
+      create(:magic_link_token, :used, user: user, raw_token: used)
+
+      [ "invalid", expired, used ].each do |bad|
+        get verify_magic_link_path(token: bad)
+        expect(response).to redirect_to(login_path)
+      end
+    end
+
+    it "redirects to the dashboard when already signed in" do
+      sign_in_as(user)
+      get verify_magic_link_path(token: raw_token)
+      expect(response).to redirect_to(dashboard_path)
+    end
+  end
+
+  describe "POST /auth/verify/:token" do
     let(:user) { create(:user) }
     let(:raw_token) { SecureRandom.urlsafe_base64(32) }
     let!(:token) { create(:magic_link_token, user: user, raw_token: raw_token) }
 
     context "with valid token" do
       it "signs in the user" do
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
         expect(session[:user_id]).to eq(user.id)
       end
 
       it "marks token as used" do
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
         expect(token.reload.used?).to be true
       end
 
       it "renders the recovery code screen for users who have not saved it yet" do
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
         expect(response).to have_http_status(:ok)
         expect(response.body).to include("Save Your Emergency Recovery Code")
         expect(response.headers["Cache-Control"]).to include("no-store")
@@ -191,7 +260,7 @@ RSpec.describe "Auth", type: :request do
 
       it "creates audit log" do
         expect {
-          get verify_magic_link_path(token: raw_token)
+          post complete_magic_link_path(token: raw_token)
         }.to change(AuditLog, :count).by(1)
 
         expect(AuditLog.last.action).to eq("login_success")
@@ -199,7 +268,7 @@ RSpec.describe "Auth", type: :request do
 
       it "updates last_checkin_confirmed_at" do
         freeze_time do
-          get verify_magic_link_path(token: raw_token)
+          post complete_magic_link_path(token: raw_token)
           expect(user.reload.last_checkin_confirmed_at).to eq(Time.current)
         end
       end
@@ -215,7 +284,7 @@ RSpec.describe "Auth", type: :request do
 
         it "signs in without issuing a recovery code" do
           expect {
-            get verify_magic_link_path(token: raw_token)
+            post complete_magic_link_path(token: raw_token)
           }.not_to change { user.reload.recovery_code_digest }
 
           expect(session[:user_id]).to eq(user.id)
@@ -223,7 +292,7 @@ RSpec.describe "Auth", type: :request do
         end
 
         it "shows no recovery code, on the sign-in response or on the dashboard" do
-          get verify_magic_link_path(token: raw_token)
+          post complete_magic_link_path(token: raw_token)
           pages = [ response.body ]
           if response.redirect?
             follow_redirect!
@@ -237,7 +306,7 @@ RSpec.describe "Auth", type: :request do
         end
 
         it "leaves the owner's code as the one that resets the account" do
-          get verify_magic_link_path(token: raw_token)
+          post complete_magic_link_path(token: raw_token)
 
           post reset_after_delivery_account_path, params: { recovery_code: owner_code }
 
@@ -245,7 +314,7 @@ RSpec.describe "Auth", type: :request do
         end
 
         it "leaves the owner's code as the one that deletes the account" do
-          get verify_magic_link_path(token: raw_token)
+          post complete_magic_link_path(token: raw_token)
 
           expect {
             delete account_path, params: { recovery_code: owner_code }
@@ -256,7 +325,7 @@ RSpec.describe "Auth", type: :request do
       it "redirects to dashboard when the recovery code was already acknowledged" do
         user.update!(recovery_code_viewed_at: Time.current)
 
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
 
         expect(response).to redirect_to(dashboard_path)
         expect(response.headers["Cache-Control"]).to include("no-store")
@@ -275,7 +344,7 @@ RSpec.describe "Auth", type: :request do
       it "blocks users not on the list" do
         user.update!(email: "blocked@example.com")
 
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
         expect(session[:user_id]).to be_nil
         expect(response).to redirect_to(login_path)
         follow_redirect!
@@ -285,19 +354,19 @@ RSpec.describe "Auth", type: :request do
       it "allows users on the list" do
         user.update!(email: "allowed@example.com")
 
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
         expect(session[:user_id]).to eq(user.id)
       end
     end
 
     context "with invalid token" do
       it "does not sign in" do
-        get verify_magic_link_path(token: "invalid")
+        post complete_magic_link_path(token: "invalid")
         expect(session[:user_id]).to be_nil
       end
 
       it "redirects to login with alert" do
-        get verify_magic_link_path(token: "invalid")
+        post complete_magic_link_path(token: "invalid")
         expect(response).to redirect_to(login_path)
       end
     end
@@ -306,7 +375,7 @@ RSpec.describe "Auth", type: :request do
       let!(:token) { create(:magic_link_token, :expired, user: user, raw_token: raw_token) }
 
       it "does not sign in" do
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
         expect(session[:user_id]).to be_nil
       end
     end
@@ -315,7 +384,7 @@ RSpec.describe "Auth", type: :request do
       let!(:token) { create(:magic_link_token, :used, user: user, raw_token: raw_token) }
 
       it "does not sign in" do
-        get verify_magic_link_path(token: raw_token)
+        post complete_magic_link_path(token: raw_token)
         expect(session[:user_id]).to be_nil
       end
     end

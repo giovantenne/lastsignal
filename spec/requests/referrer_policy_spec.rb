@@ -26,7 +26,11 @@ RSpec.describe "Referrer policy", type: :request do
       _record, raw_token = MagicLinkToken.generate_for(user)
 
       get verify_magic_link_path(token: raw_token)
-      expect(response).to have_http_status(:ok).or have_http_status(:found)
+      expect(response).to have_http_status(:ok)
+      expect_origin_only
+
+      post complete_magic_link_path(token: raw_token)
+      expect(session[:user_id]).to eq(user.id)
       expect_origin_only
 
       get verify_magic_link_path(token: "invalid")
