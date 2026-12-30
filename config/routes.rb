@@ -11,7 +11,8 @@ Rails.application.routes.draw do
     post "magic_link", to: "auth#create", as: :magic_link
 
     # Verify magic link
-    get "verify/:token", to: "auth#verify", as: :verify_magic_link
+    get  "verify/:token", to: "auth#verify", as: :verify_magic_link
+    post "verify/:token", to: "auth#complete", as: :complete_magic_link
 
     # Logout
     delete "logout", to: "auth#destroy", as: :logout

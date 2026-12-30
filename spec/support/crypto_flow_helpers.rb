@@ -45,6 +45,7 @@ module CryptoFlowHelpers
     user.mark_recovery_code_viewed!
     _token, raw_token = MagicLinkToken.generate_for(user)
     visit verify_magic_link_path(token: raw_token)
+    click_button "Sign in"
     expect(page).to have_current_path(dashboard_path)
   end
 

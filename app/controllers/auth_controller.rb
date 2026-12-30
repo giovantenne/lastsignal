@@ -2,8 +2,8 @@
 
 class AuthController < ApplicationController
   before_action :require_form_submission, only: :create
-  before_action :redirect_if_authenticated, only: [ :new, :create, :verify ]
-  after_action :prevent_magic_link_caching, only: :verify
+  before_action :redirect_if_authenticated, only: [ :new, :create, :verify, :complete ]
+  after_action :prevent_magic_link_caching, only: [ :verify, :complete ]
 
   # GET /auth/login
   def new
@@ -52,9 +52,21 @@ class AuthController < ApplicationController
   end
 
   # GET /auth/verify/:token
+  #
+  # Only asks to go on. Mail scanners open the links in an email by
+  # themselves, and signing in counts as a check-in: if opening the link were
+  # enough, a scanner could keep the switch from firing with nobody there.
   def verify
-    raw_token = params[:token]
-    token = MagicLinkToken.consume(raw_token)
+    @raw_token = params[:token]
+    token = MagicLinkToken.find_and_verify(@raw_token)
+    return refuse_magic_link unless token
+
+    @user = token.user
+  end
+
+  # POST /auth/verify/:token
+  def complete
+    token = MagicLinkToken.consume(params[:token])
 
     if token
       unless AppConfig.allowlisted_email?(token.user.email)
@@ -91,8 +103,7 @@ class AuthController < ApplicationController
         redirect_to dashboard_path
       end
     else
-      flash[:alert] = "Invalid or expired login link. Please request a new one."
-      redirect_to login_path
+      refuse_magic_link
     end
   end
 
@@ -115,6 +126,11 @@ class AuthController < ApplicationController
   end
 
   private
+
+  def refuse_magic_link
+    flash[:alert] = "Invalid or expired login link. Please request a new one."
+    redirect_to login_path
+  end
 
   def render_recovery_code_dashboard(user, recovery_code)
     @user = user

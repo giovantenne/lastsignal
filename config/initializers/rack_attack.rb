@@ -66,6 +66,13 @@ class Rack::Attack
     end
   end
 
+  # Throttle sign-ins by IP
+  throttle("magic_link_complete/ip", limit: 10, period: 60) do |req|
+    if req.routed_path.start_with?("/auth/verify") && req.post?
+      req.ip
+    end
+  end
+
   # Throttle login page by IP
   throttle("login/ip", limit: 30, period: 60) do |req|
     if req.routed_path == "/auth/login" && req.get_or_head?

@@ -117,4 +117,26 @@ RSpec.describe "Token pages and the Referer header", type: :system do
     expect_no_token_in_referers(raw_token)
     expect(referer_of(submissions_to(complete_checkin_path(token: raw_token)).sole)).to eq(origin)
   end
+
+  # A scanner may run the page's scripts too: only the click signs in. A
+  # first sign-in answers with the recovery code itself, not a redirect.
+  it "signs in on the click and not before, without sending the token as Referer" do
+    user = create(:user, :in_cooldown)
+    record, raw_token = MagicLinkToken.generate_for(user)
+
+    page.driver.browser.network.clear_traffic
+    visit verify_magic_link_path(token: raw_token)
+    expect(page).to have_button("Sign in")
+    page.driver.browser.network.wait_idle!
+    expect(submissions_to(complete_magic_link_path(token: raw_token))).to be_empty
+    expect(record.reload).not_to be_used
+    expect(user.reload).to be_cooldown
+
+    click_button "Sign in"
+
+    expect(page).to have_text("Save Your Emergency Recovery Code")
+    expect(user.reload).to be_active
+    expect_no_token_in_referers(raw_token)
+    expect(referer_of(submissions_to(complete_magic_link_path(token: raw_token)).sole)).to eq(origin)
+  end
 end

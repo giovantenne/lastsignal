@@ -19,7 +19,7 @@ module RequestAuthenticationHelpers
   def sign_in_as(user)
     # Create a magic link token and verify it to establish session
     token, raw_token = MagicLinkToken.generate_for(user)
-    get verify_magic_link_path(token: raw_token)
+    post complete_magic_link_path(token: raw_token)
   end
 end
 
